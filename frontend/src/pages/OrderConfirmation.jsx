@@ -1,0 +1,614 @@
+import { useEffect, useState } from 'react'
+import { Link, useParams, useNavigate } from 'react-router-dom'
+
+import Navbar from '../components/Navbar'
+import { useAuth } from '../context/AuthContext'
+import api from '../services/api'
+import ReviewForm from '../components/ReviewForm'
+import StarRating from '../components/StarRating'
+import Avatar from '../components/Avatar'
+
+function OrderConfirmation() {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const { isAuthenticated } = useAuth()
+
+  const [order, setOrder] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [paying, setPaying] = useState(false)
+  const [payError, setPayError] = useState('')
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
+
+  // Current user (to know if we're buyer or seller)
+  const [me, setMe] = useState(null)
+
+  // Exchange rate for USD → NGN preview
+  const [rate, setRate] = useState(null)
+
+  // ─────────────────────────────────────────────
+  // Review state
+  // ─────────────────────────────────────────────
+  const [reviewStatus, setReviewStatus] = useState(null)
+  // Shape: { eligible: bool, has_review: bool, existing_review: obj|null }
+
+  // ─────────────────────────────────────────────
+  // Load current user
+  // ─────────────────────────────────────────────
+  useEffect(() => {
+    const loadMe = async () => {
+      try {
+        const res = await api.get('/auth/me/')
+        setMe(res.data)
+      } catch (err) {
+        console.error('Failed to load user:', err)
+      }
+    }
+    if (isAuthenticated) loadMe()
+  }, [isAuthenticated])
+
+  // ─────────────────────────────────────────────
+  // Load order
+  // ─────────────────────────────────────────────
+  useEffect(() => {
+    const loadOrder = async () => {
+      if (!isAuthenticated) {
+        navigate('/login')
+        return
+      }
+
+      try {
+        setLoading(true)
+        setError('')
+
+        const response = await api.get(`/orders/${id}/`)
+        setOrder(response.data)
+      } catch (err) {
+        console.error('Failed to load order:', err.response?.data || err)
+        if (err.response?.status === 404) {
+          setError('Order not found.')
+        } else {
+          setError('Unable to load order details.')
+        }
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    if (id) {
+      loadOrder()
+    }
+  }, [id, isAuthenticated, navigate])
+
+  // ─────────────────────────────────────────────
+  // Load live USD → NGN rate for preview
+  // ─────────────────────────────────────────────
+  useEffect(() => {
+    const loadRate = async () => {
+      try {
+        const res = await api.get('/exchange-rate/')
+        setRate(res.data.usd_to_ngn)
+      } catch (err) {
+        console.error('Rate fetch failed:', err)
+      }
+    }
+    loadRate()
+  }, [])
+
+  // ─────────────────────────────────────────────
+  // Check review eligibility (buyer + paid order only)
+  // ─────────────────────────────────────────────
+  useEffect(() => {
+    const checkReview = async () => {
+      if (!order || order.status !== 'paid') return
+      if (!order.items || order.items.length === 0) return
+
+      try {
+        const res = await api.get(
+          `/order-items/${order.items[0].id}/review-eligibility/`
+        )
+        setReviewStatus(res.data)
+      } catch (err) {
+        console.error('Review eligibility check failed:', err)
+      }
+    }
+    checkReview()
+  }, [order])
+
+  /*
+  |--------------------------------------------------------------------------
+  | PAY NOW HANDLER
+  |--------------------------------------------------------------------------
+  */
+  const handlePay = async () => {
+    setPaying(true)
+    setPayError('')
+
+    try {
+      const response = await api.post(
+        `/orders/${order.id}/initialize-payment/`,
+        {
+          callback_url: `${window.location.origin}/payment/callback`,
+        }
+      )
+      window.location.href = response.data.authorization_url
+    } catch (err) {
+      console.error('Payment init error:', err)
+      setPayError(
+        err.response?.data?.error ||
+          'Could not start payment. Please try again.'
+      )
+      setPaying(false)
+    }
+  }
+
+  /*
+  |--------------------------------------------------------------------------
+  | CANCEL ORDER HANDLER
+  |--------------------------------------------------------------------------
+  */
+  const handleDeleteOrder = async () => {
+    if (
+      !window.confirm(
+        'Are you sure you want to cancel this order? This action cannot be undone.'
+      )
+    ) {
+      return
+    }
+
+    setDeleting(true)
+    setDeleteError('')
+
+    try {
+      await api.delete(`/orders/${order.id}/delete/`)
+      navigate('/buyer/orders', { replace: true })
+    } catch (err) {
+      console.error('Delete error:', err)
+      setDeleteError(
+        err.response?.data?.error || 'Failed to cancel order.'
+      )
+      setDeleting(false)
+    }
+  }
+
+  /*
+  |--------------------------------------------------------------------------
+  | RENDER HELPERS
+  |--------------------------------------------------------------------------
+  */
+
+  const getStatusColor = (status) => {
+    const colors = {
+      pending: 'text-yellow-400 bg-yellow-500/10',
+      paid: 'text-blue-400 bg-blue-500/10',
+      completed: 'text-green-400 bg-green-500/10',
+      cancelled: 'text-red-400 bg-red-500/10',
+      refunded: 'text-gray-400 bg-gray-500/10',
+    }
+    return colors[status] || 'text-slate-400 bg-slate-500/10'
+  }
+
+  const getTypeLabel = (type) => {
+    const labels = {
+      purchase: 'Purchase',
+      rental: 'Rental',
+      installment: 'Installment',
+    }
+    return labels[type] || type
+  }
+
+  const formatPrice = (amount, currency) => {
+    return `${currency || 'USD'} ${Number(amount).toLocaleString()}`
+  }
+
+  /*
+  |--------------------------------------------------------------------------
+  | LOADING / ERROR / NOT FOUND
+  |--------------------------------------------------------------------------
+  */
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-white">
+        <Navbar />
+        <div className="mx-auto flex max-w-7xl items-center justify-center px-6 py-24">
+          <p className="text-slate-400">Loading order details...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-white">
+        <Navbar />
+        <div className="mx-auto max-w-3xl px-6 py-20 text-center">
+          <div className="rounded-2xl border border-red-500/20 bg-red-500/10 p-8">
+            <h1 className="text-2xl font-bold text-white">Order Error</h1>
+            <p className="mt-3 text-red-400">{error}</p>
+            <Link
+              to="/"
+              className="mt-6 inline-flex rounded-lg bg-indigo-600 px-5 py-3 font-semibold text-white transition hover:bg-indigo-500"
+            >
+              Back to Marketplace
+            </Link>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (!order) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-white">
+        <Navbar />
+        <div className="mx-auto max-w-3xl px-6 py-20 text-center">
+          <h1 className="text-2xl font-bold">Order not found</h1>
+          <Link
+            to="/"
+            className="mt-6 inline-flex rounded-lg bg-indigo-600 px-5 py-3 font-semibold"
+          >
+            Back to Marketplace
+          </Link>
+        </div>
+      </div>
+    )
+  }
+
+  /*
+  |--------------------------------------------------------------------------
+  | ROLE DETECTION
+  |--------------------------------------------------------------------------
+  */
+  const isBuyer = me && order && me.id === order.buyer
+  const isSeller = me && order && !isBuyer
+
+  // USD → NGN conversion preview (only for pending USD orders)
+  const isUSD = order.currency?.toUpperCase() === 'USD'
+  const ngnPreview =
+    rate && isUSD ? Math.round(Number(order.total_amount) * rate) : null
+
+  /*
+  |--------------------------------------------------------------------------
+  | MAIN RENDER
+  |--------------------------------------------------------------------------
+  */
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-white">
+      <Navbar />
+
+      <main className="mx-auto max-w-4xl px-6 py-10">
+        {/* Header */}
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div>
+            <p className="text-sm font-medium text-indigo-400">
+              {isSeller ? 'Order Details (Seller View)' : 'Order Confirmation'}
+            </p>
+            <h1 className="mt-2 text-3xl font-bold">Order #{order.id}</h1>
+            <p className="mt-2 text-slate-400">
+              {isBuyer && order.status === 'paid' &&
+                'Your payment was successful. Thank you!'}
+              {isBuyer && order.status === 'pending' &&
+                'Complete your payment to finalize this order.'}
+              {isSeller && order.status === 'pending' &&
+                'The buyer has not completed payment yet.'}
+              {isSeller && order.status === 'paid' &&
+                'Payment received! Get ready to hand over the website.'}
+              {order.status === 'cancelled' &&
+                'This order was cancelled.'}
+            </p>
+          </div>
+          <Link
+            to={isSeller ? '/dashboard' : '/'}
+            className="inline-flex items-center justify-center rounded-lg border border-slate-700 px-5 py-3 text-sm font-semibold text-slate-300 transition hover:border-indigo-500 hover:text-white"
+          >
+            ← {isSeller ? 'Back to Dashboard' : 'Back to Marketplace'}
+          </Link>
+        </div>
+
+        {/* Payment error banner */}
+        {payError && (
+          <div className="mt-6 rounded-xl border border-red-500/20 bg-red-500/10 px-5 py-4">
+            <p className="text-sm text-red-400">{payError}</p>
+          </div>
+        )}
+
+        {/* Delete error banner */}
+        {deleteError && (
+          <div className="mt-6 rounded-xl border border-red-500/20 bg-red-500/10 px-5 py-4">
+            <p className="text-sm text-red-400">{deleteError}</p>
+          </div>
+        )}
+
+        {/* Seller info banner */}
+        {isSeller && (
+          <div className="mt-6 rounded-xl border border-yellow-500/20 bg-yellow-500/5 px-5 py-4">
+            <p className="text-sm text-yellow-300">
+              👋 You're viewing this order as the <strong>seller</strong>. 
+              {order.status === 'pending' && ' The buyer still needs to complete payment.'}
+              {order.status === 'paid' && ' The buyer has paid — please prepare to transfer the website.'}
+            </p>
+          </div>
+        )}
+
+        {/* Order status banner */}
+        <div className="mt-8 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="text-sm text-slate-400">Order Status</p>
+              <span
+                className={`mt-2 inline-block rounded-full px-4 py-2 text-sm font-semibold ${getStatusColor(
+                  order.status
+                )}`}
+              >
+                {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
+              </span>
+            </div>
+            <div>
+              <p className="text-sm text-slate-400">Total Amount</p>
+              <p className="mt-2 text-2xl font-bold text-white">
+                {formatPrice(order.total_amount, order.currency)}
+              </p>
+            </div>
+            <div>
+              <p className="text-sm text-slate-400">Order Date</p>
+              <p className="mt-2 text-sm font-semibold text-white">
+                {new Date(order.created_at).toLocaleDateString()}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Order Items */}
+        <div className="mt-8 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+          <h2 className="text-xl font-semibold">Order Items</h2>
+
+          {order.items && order.items.length > 0 ? (
+            <div className="mt-6 space-y-6">
+              {order.items.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex flex-col justify-between rounded-xl border border-slate-800 bg-slate-950 p-5 sm:flex-row sm:items-center"
+                >
+                  <div className="flex-1">
+                    <Link
+                      to={`/website/${item.website}`}
+                      className="text-lg font-semibold text-white hover:text-indigo-400"
+                    >
+                      {item.website_name || `Website #${item.website}`}
+                    </Link>
+                    <div className="mt-1 flex flex-wrap gap-3">
+                      <span className="rounded-full bg-indigo-500/10 px-3 py-1 text-xs font-medium text-indigo-400">
+                        {getTypeLabel(item.type)}
+                      </span>
+                      {item.metadata?.duration_days && (
+                        <span className="rounded-full bg-blue-500/10 px-3 py-1 text-xs font-medium text-blue-400">
+                          {item.metadata.duration_days} days
+                        </span>
+                      )}
+                      {item.metadata?.number_of_installments && (
+                        <span className="rounded-full bg-green-500/10 px-3 py-1 text-xs font-medium text-green-400">
+                          {item.metadata.number_of_installments} installments
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="mt-4 sm:mt-0">
+                    <p className="text-right text-sm text-slate-400">Price</p>
+                    <p className="text-lg font-semibold text-white">
+                      {formatPrice(item.price, order.currency)}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-4 text-sm text-slate-400">No items in this order.</p>
+          )}
+        </div>
+
+        {/* Payment / Next Steps */}
+        <div className="mt-8 rounded-2xl border border-indigo-500/20 bg-indigo-500/5 p-6">
+          <h2 className="text-lg font-semibold">
+            {order.status === 'paid'
+              ? 'Payment Complete'
+              : order.status === 'cancelled'
+              ? 'Order Cancelled'
+              : isSeller
+              ? 'Awaiting Buyer Payment'
+              : 'Complete Your Payment'}
+          </h2>
+
+          <p className="mt-2 text-sm leading-6 text-slate-400">
+            {/* Buyer messaging */}
+            {isBuyer && order.status === 'pending' &&
+              'Click "Pay Now" below to complete your payment securely via Paystack. You will be redirected to a secure checkout page. You can also cancel this order if you changed your mind.'}
+            {isBuyer && order.status === 'paid' &&
+              'Your payment has been confirmed. The seller has been notified and your order is being processed.'}
+
+            {/* Seller messaging */}
+            {isSeller && order.status === 'pending' &&
+              'The buyer has created this order but has not completed payment yet. You will be notified as soon as payment is confirmed.'}
+            {isSeller && order.status === 'paid' &&
+              'The buyer has completed payment. Please reach out to them to complete the website handover.'}
+
+            {/* Shared */}
+            {order.status === 'completed' &&
+              'This order is complete. Thank you for using WebVault!'}
+            {order.status === 'cancelled' &&
+              'This order was cancelled. If you believe this is a mistake, please contact support.'}
+          </p>
+
+          {/* NGN CONVERSION PREVIEW (buyer only, pending USD orders) */}
+          {isBuyer && order.status === 'pending' && ngnPreview && (
+            <div className="mt-4 rounded-lg border border-blue-500/20 bg-blue-500/5 px-4 py-3">
+              <p className="text-sm text-blue-300">
+                💱 You'll be charged approximately{' '}
+                <span className="font-semibold text-white">
+                  ₦{ngnPreview.toLocaleString()}
+                </span>{' '}
+                <span className="text-blue-400">
+                  (live rate: ₦{Number(rate).toLocaleString()}/USD)
+                </span>
+              </p>
+              <p className="mt-1 text-xs text-blue-400/70">
+                Paystack processes payments in Nigerian Naira. Final amount may
+                vary slightly due to rate changes at checkout.
+              </p>
+            </div>
+          )}
+
+          <div className="mt-5 flex flex-wrap gap-3">
+            {/* Buyer actions */}
+            {isBuyer && order.status === 'pending' && (
+              <>
+                <button
+                  type="button"
+                  onClick={handlePay}
+                  disabled={paying || deleting}
+                  className="inline-flex items-center rounded-lg bg-green-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-green-500 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {paying ? (
+                    <>
+                      <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"></span>
+                      Redirecting to Paystack...
+                    </>
+                  ) : (
+                    <>Pay Now 💳</>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleDeleteOrder}
+                  disabled={paying || deleting}
+                  className="inline-flex items-center rounded-lg border border-red-700/50 px-6 py-3 text-sm font-semibold text-red-400 transition hover:border-red-500 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {deleting ? 'Cancelling...' : 'Cancel Order'}
+                </button>
+              </>
+            )}
+
+            {isBuyer && order.status === 'paid' && (
+              <Link
+                to="/buyer/purchases"
+                className="inline-flex rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-500"
+              >
+                View My Purchases
+              </Link>
+            )}
+
+            {/* Seller actions */}
+            {isSeller && (
+              <Link
+                to="/dashboard/earnings"
+                className="inline-flex rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-500"
+              >
+                View My Earnings
+              </Link>
+            )}
+
+            <Link
+              to={isSeller ? '/dashboard' : '/'}
+              className="inline-flex rounded-lg border border-slate-700 px-5 py-3 text-sm font-semibold text-slate-300 transition hover:border-slate-600 hover:text-white"
+            >
+              {isSeller ? 'Back to Dashboard' : 'Explore More Websites'}
+            </Link>
+          </div>
+        </div>
+
+        {/* ───────────────────────────────────────────── */}
+        {/* REVIEW SECTION — buyer only, on paid orders   */}
+        {/* ───────────────────────────────────────────── */}
+        {isBuyer && order.status === 'paid' && reviewStatus && (
+          <>
+            {reviewStatus.has_review && reviewStatus.existing_review ? (
+              // Already reviewed → show their review
+              <div className="mt-8 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+                <div className="flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <Avatar username={me?.username || '?'} size="md" />
+                    <div>
+                      <p className="text-sm font-medium text-white">
+                        Your Review
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {new Date(
+                          reviewStatus.existing_review.created_at
+                        ).toLocaleDateString()}
+                      </p>
+                    </div>
+                  </div>
+                  <StarRating
+                    rating={reviewStatus.existing_review.rating}
+                    size="md"
+                    showValue
+                  />
+                </div>
+
+                {reviewStatus.existing_review.comment && (
+                  <p className="mt-4 text-sm leading-6 text-slate-300">
+                    {reviewStatus.existing_review.comment}
+                  </p>
+                )}
+
+                {reviewStatus.existing_review.seller_reply && (
+                  <div className="mt-4 rounded-lg border-l-2 border-indigo-500 bg-slate-950 p-4">
+                    <p className="text-xs font-medium text-indigo-400">
+                      Seller reply
+                    </p>
+                    <p className="mt-1 text-sm text-slate-300">
+                      {reviewStatus.existing_review.seller_reply}
+                    </p>
+                  </div>
+                )}
+              </div>
+            ) : reviewStatus.eligible ? (
+              // Eligible → show the review form
+              <ReviewForm
+                orderItemId={order.items[0].id}
+                onSubmitted={(review) => {
+                  setReviewStatus({
+                    eligible: false,
+                    has_review: true,
+                    existing_review: review,
+                  })
+                }}
+              />
+            ) : (
+              // Not eligible yet
+              <div className="mt-8 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-500/10 text-xl">
+                    ⏰
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-white">
+                      Review unlocks soon
+                    </p>
+                    <p className="mt-1 text-sm text-slate-400">
+                      {order.items[0]?.type === 'rental'
+                        ? 'You can leave a review for this rental 7 days after the rental starts. This gives you time to experience the website fully.'
+                        : 'Review will be available after payment is fully confirmed.'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {/* Payment security note (buyer only, pending) */}
+        {isBuyer && order.status === 'pending' && (
+          <p className="mt-4 text-center text-xs text-slate-500">
+            🔒 Payments are securely processed by Paystack. We never store your card details.
+          </p>
+        )}
+      </main>
+    </div>
+  )
+}
+
+export default OrderConfirmation

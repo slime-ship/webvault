@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0f172a" />
+
+    <!-- PWA -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="WebVault" />
+
+    <!-- SEO -->
+    <title>WebVault — Buy, Rent, or Finance Websites</title>
+    <meta
+      name="description"
+      content="WebVault is a marketplace where you can buy, rent, or pay in installments for fully-built websites."
+    />
+
+    <!-- Open Graph -->
+    <meta property="og:title" content="WebVault" />
+    <meta property="og:description" content="Buy, rent, or pay in installments for fully-built websites." />
+    <meta property="og:image" content="/icons/icon-512.png" />
+    <meta property="og:type" content="website" />
+
+    <style>
+      /* ───────────────────────────────────────────── */
+      /* PRE-REACT SPLASH SCREEN                       */
+      /* ───────────────────────────────────────────── */
+      #wv-splash {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: #020617;
+        z-index: 9999;
+        transition: opacity 0.4s ease;
+      }
+
+      #wv-splash.wv-hide {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      #wv-splash svg {
+        width: 80px;
+        height: 80px;
+      }
+
+      #wv-splash .wv-ring {
+        transform-origin: 256px 256px;
+        animation: wv-spin 2s linear infinite;
+      }
+
+      #wv-splash .wv-label {
+        margin-top: 24px;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        font-size: 13px;
+        letter-spacing: 0.15em;
+        text-transform: uppercase;
+        color: #64748b;
+      }
+
+      @keyframes wv-spin {
+        from { transform: rotate(0deg); }
+        to   { transform: rotate(360deg); }
+      }
+    </style>
+  </head>
+
+  <body>
+    <!-- Splash shown until React is ready -->
+    <div id="wv-splash">
+      <svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="wv-splash-brand" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#6366f1"/>
+            <stop offset="100%" stop-color="#a855f7"/>
+          </linearGradient>
+        </defs>
+
+        <rect width="512" height="512" rx="112" fill="#0f172a"/>
+        <circle
+          class="wv-ring"
+          cx="256" cy="256" r="170"
+          fill="none" stroke="url(#wv-splash-brand)"
+          stroke-width="28" opacity="0.35"
+        />
+        <path
+          d="M156 176 L256 336 L356 176"
+          fill="none" stroke="url(#wv-splash-brand)"
+          stroke-width="56" stroke-linecap="round" stroke-linejoin="round"
+        />
+        <circle cx="256" cy="256" r="14" fill="#a855f7"/>
+      </svg>
+
+      <div class="wv-label">Loading WebVault</div>
+    </div>
+
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
