@@ -48,9 +48,9 @@ DEBUG = os.environ.get('DEBUG', 'True').lower() == 'true'
 # ALLOWED HOSTS
 # ─────────────────────────────────────────────
 if DEBUG:
-    ALLOWED_HOSTS = ['*', '.ngrok-free.app', '.ngrok-free.dev', '.ngrok.io']
+    ALLOWED_HOSTS = ['*', 'webvault-production-860e.up.railway.app']
 else:
-    ALLOWED_HOSTS = ['webvault.online', 'www.webvault.online']
+    ALLOWED_HOSTS = ['*', 'webvault-production-860e.up.railway.app']
 
 
 # ─────────────────────────────────────────────
