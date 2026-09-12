@@ -1,17 +1,25 @@
 """
-Django settings for webvault project.
+Django settings for WebVault project.
 """
 from pathlib import Path
 import os
+
+import dj_database_url
 from dotenv import load_dotenv
 from corsheaders.defaults import default_headers
-import dj_database_url
+
+
 # ─────────────────────────────────────────────
 # BASE PATHS
 # ─────────────────────────────────────────────
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Load environment variables from .env (dev only)
+load_dotenv(BASE_DIR / '.env')
+
 
 # ─────────────────────────────────────────────
-# STORAGE CONFIG HELPERS
+# STORAGE CONFIG HELPER
 # ─────────────────────────────────────────────
 class SupabaseStorageConfig:
     """Reads Supabase S3 config from environment."""
@@ -25,11 +33,6 @@ class SupabaseStorageConfig:
     @classmethod
     def is_configured(cls):
         return all([cls.ENDPOINT, cls.ACCESS_KEY, cls.SECRET_KEY, cls.PUBLIC_URL])
-
-BASE_DIR = Path(__file__).resolve().parent.parent
-
-# Load environment variables from .env
-load_dotenv(BASE_DIR / '.env')
 
 
 # ─────────────────────────────────────────────
@@ -47,10 +50,20 @@ DEBUG = os.environ.get('DEBUG', 'True').lower() == 'true'
 # ─────────────────────────────────────────────
 # ALLOWED HOSTS
 # ─────────────────────────────────────────────
+ALLOWED_HOSTS = [
+    # Railway
+    'webvault-production-860e.up.railway.app',
+    '.up.railway.app',
+    # Production domain
+    'webvault.online',
+    'www.webvault.online',
+    # Local
+    'localhost',
+    '127.0.0.1',
+]
+
 if DEBUG:
-    ALLOWED_HOSTS = ['*', 'webvault-production-860e.up.railway.app']
-else:
-    ALLOWED_HOSTS = ['*', 'webvault-production-860e.up.railway.app']
+    ALLOWED_HOSTS.append('*')
 
 
 # ─────────────────────────────────────────────
@@ -69,7 +82,7 @@ INSTALLED_APPS = [
     'rest_framework.authtoken',
     'paystack',
     'corsheaders',
-    'storages', 
+    'storages',
 
     # Local
     'marketplace',
@@ -85,17 +98,15 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'webvault.middleware.RemoveServerHeaderMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
-    'whitenoise.middleware.WhiteNoiseMiddleware',    
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
-
-STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 
 
 # ─────────────────────────────────────────────
@@ -122,12 +133,8 @@ WSGI_APPLICATION = 'webvault.wsgi.application'
 
 
 # ─────────────────────────────────────────────
-# DATABASE
+# DATABASE — Supabase Postgres
 # ─────────────────────────────────────────────
-# ─────────────────────────────────────────────
-# DATABASE
-# ─────────────────────────────────────────────
-# Supabase Postgres (production + development)
 DATABASE_URL = os.environ.get('DATABASE_URL')
 
 if not DATABASE_URL:
@@ -139,9 +146,9 @@ if not DATABASE_URL:
 DATABASES = {
     'default': dj_database_url.parse(
         DATABASE_URL,
-        conn_max_age=600,              # Reuse connections for 10 minutes
-        conn_health_checks=True,       # Verify connection before reuse
-        ssl_require=True,              # Supabase requires SSL
+        conn_max_age=600,
+        conn_health_checks=True,
+        ssl_require=True,
     )
 }
 
@@ -208,25 +215,26 @@ USE_TZ = True
 
 
 # ─────────────────────────────────────────────
-# STATIC / MEDIA
+# STATIC / MEDIA  (Django 6.x uses STORAGES dict)
 # ─────────────────────────────────────────────
 STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
-# ─── Static files (Whitenoise in production, default in dev) ───
-if DEBUG:
-    STATICFILES_STORAGE = 'django.contrib.staticfiles.storage.StaticFilesStorage'
-else:
-    STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
-
-# ─── Media files (local in dev, Supabase S3 in prod) ───
 if DEBUG or not SupabaseStorageConfig.is_configured():
-    # Local filesystem
+    # ─── Development: local filesystem ───
     MEDIA_URL = '/media/'
     MEDIA_ROOT = BASE_DIR / 'media'
-    DEFAULT_FILE_STORAGE = 'django.core.files.storage.FileSystemStorage'
+
+    STORAGES = {
+        'default': {
+            'BACKEND': 'django.core.files.storage.FileSystemStorage',
+        },
+        'staticfiles': {
+            'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage',
+        },
+    }
 else:
-    # Supabase S3
+    # ─── Production: Supabase S3 for media, Whitenoise for static ───
     AWS_ACCESS_KEY_ID = SupabaseStorageConfig.ACCESS_KEY
     AWS_SECRET_ACCESS_KEY = SupabaseStorageConfig.SECRET_KEY
     AWS_STORAGE_BUCKET_NAME = SupabaseStorageConfig.BUCKET
@@ -235,16 +243,22 @@ else:
 
     AWS_S3_FILE_OVERWRITE = False
     AWS_DEFAULT_ACL = None
-    AWS_QUERYSTRING_AUTH = False           # Public bucket → no signed URLs
+    AWS_QUERYSTRING_AUTH = False
     AWS_S3_OBJECT_PARAMETERS = {
-        'CacheControl': 'max-age=86400',   # 1 day CDN cache
+        'CacheControl': 'max-age=86400',
     }
 
-    # Public URL pattern for uploaded files
     AWS_S3_CUSTOM_DOMAIN = SupabaseStorageConfig.PUBLIC_URL.replace('https://', '')
     MEDIA_URL = f"{SupabaseStorageConfig.PUBLIC_URL}/"
 
-    DEFAULT_FILE_STORAGE = 'storages.backends.s3boto3.S3Boto3Storage'
+    STORAGES = {
+        'default': {
+            'BACKEND': 'storages.backends.s3boto3.S3Boto3Storage',
+        },
+        'staticfiles': {
+            'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+        },
+    }
 
 
 # ─────────────────────────────────────────────
@@ -294,6 +308,7 @@ CORS_ALLOWED_ORIGINS = [
     # Production
     'https://webvault.online',
     'https://www.webvault.online',
+    'https://webvault-production-860e.up.railway.app',
 ]
 
 # Allow ngrok subdomains during development
@@ -336,6 +351,7 @@ else:
     CSRF_TRUSTED_ORIGINS = [
         'https://webvault.online',
         'https://www.webvault.online',
+        'https://webvault-production-860e.up.railway.app',
     ]
 
 

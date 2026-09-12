@@ -1,1 +1,2 @@
-web: gunicorn webvault.wsgi --bind 0.0.0.0:$PORT
+release: bash release.sh
+web: gunicorn webvault.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 60
