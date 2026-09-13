@@ -12,7 +12,7 @@ function MyWebsites() {
 
   // Modal state
   const [showModal, setShowModal] = useState(false)
-  const [deleteTarget, setDeleteTarget] = useState(null) // { id, name }
+  const [deleteTarget, setDeleteTarget] = useState(null)
 
   useEffect(() => {
     loadWebsites()
@@ -21,7 +21,7 @@ function MyWebsites() {
   const loadWebsites = async () => {
     try {
       const data = await getMyWebsites()
-      setWebsites(data)
+      setWebsites(Array.isArray(data) ? data : [])
     } catch (err) {
       console.error('Failed to load websites:', err)
       if (err.response?.status === 401) {
@@ -34,24 +34,18 @@ function MyWebsites() {
     }
   }
 
-  const imageUrl = getMediaUrl(website.image)
-
-  // Open delete confirmation
   const handleDeleteClick = (id, name) => {
     setDeleteTarget({ id, name })
     setShowModal(true)
   }
 
-  // Confirm delete
   const confirmDelete = async () => {
     if (!deleteTarget) return
 
     try {
       await deleteMyWebsite(deleteTarget.id)
-      // Remove from UI
       setWebsites((prev) => prev.filter((w) => w.id !== deleteTarget.id))
       setSuccess(`"${deleteTarget.name}" has been deleted.`)
-      // Clear success after 3 seconds
       setTimeout(() => setSuccess(''), 3000)
     } catch (err) {
       console.error('Delete error:', err)
@@ -63,7 +57,6 @@ function MyWebsites() {
     }
   }
 
-  // Cancel delete
   const cancelDelete = () => {
     setShowModal(false)
     setDeleteTarget(null)
@@ -135,7 +128,9 @@ function MyWebsites() {
         {!loading && !error && websites.length > 0 && (
           <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {websites.map((website) => {
-              const imageUrl = getImageUrl(website.image)
+              // ✅ FIXED: getMediaUrl, and it's INSIDE the map
+              const imageUrl = getMediaUrl(website.image)
+
               return (
                 <div
                   key={website.id}
