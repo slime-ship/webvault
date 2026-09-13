@@ -43,7 +43,6 @@ SECRET_KEY = os.environ.get(
     'django-insecure-+@wm8qfdl5^jn*a@zsi02u=hxl46d8ek@t6t6(5x=urck#h!lu',
 )
 
-# IMPORTANT: define DEBUG before any `if DEBUG:` checks
 DEBUG = os.environ.get('DEBUG', 'True').lower() == 'true'
 
 
@@ -288,7 +287,6 @@ REST_FRAMEWORK = {
     },
 }
 
-# Disable browsable API in production
 if not DEBUG:
     REST_FRAMEWORK['DEFAULT_RENDERER_CLASSES'] = [
         'rest_framework.renderers.JSONRenderer',
@@ -298,30 +296,33 @@ if not DEBUG:
 # ─────────────────────────────────────────────
 # CORS
 # ─────────────────────────────────────────────
-# ─────────────────────────────────────────────
-# CORS
-# ─────────────────────────────────────────────
 CORS_ALLOWED_ORIGINS = [
-    # Local development
+    # ─── Local development ───
     'http://localhost:5173',
     'http://127.0.0.1:5173',
     'http://localhost:4173',
     'http://127.0.0.1:4173',
-    # Railway (for testing directly)
+
+    # ─── Vercel frontend ───
+    'https://webvault-eta.vercel.app',
+
+    # ─── Railway backend (for direct API testing) ───
     'https://webvault-production-860e.up.railway.app',
-    # Production domains
+
+    # ─── Production domain ───
     'https://webvault.online',
     'https://www.webvault.online',
 ]
 
-# Allow Vercel preview URLs (they change on every push) + ngrok for dev
+# Regex rules — fallback for URLs that change often
 CORS_ALLOWED_ORIGIN_REGEXES = [
-    r"^https://.*\.vercel\.app$",
+    r"^https://.*\.vercel\.app$",         # any Vercel deploy
+    r"^https://.*\.up\.railway\.app$",    # any Railway deploy
 ]
 
-# Allow ngrok subdomains during development
+# ngrok only during development
 if DEBUG:
-    CORS_ALLOWED_ORIGIN_REGEXES = [
+    CORS_ALLOWED_ORIGIN_REGEXES += [
         r"^https://.*\.ngrok-free\.app$",
         r"^https://.*\.ngrok-free\.dev$",
         r"^https://.*\.ngrok\.io$",
@@ -337,30 +338,41 @@ CORS_ALLOW_METHODS = [
 
 CORS_ALLOW_CREDENTIALS = False
 
+# Cache preflight responses for 24 hours (faster requests)
+CORS_PREFLIGHT_MAX_AGE = 86400
+
+# Headers the browser can read from the response
+CORS_EXPOSE_HEADERS = [
+    'Content-Type',
+    'X-CSRFToken',
+]
+
 
 # ─────────────────────────────────────────────
 # CSRF TRUSTED ORIGINS
 # ─────────────────────────────────────────────
-# NOTE: No trailing slashes allowed here.
+# NOTE: No trailing slashes. Wildcards OK.
+CSRF_TRUSTED_ORIGINS = [
+    # Production
+    'https://webvault.online',
+    'https://www.webvault.online',
+    'https://webvault-production-860e.up.railway.app',
+    # Vercel
+    'https://webvault-eta.vercel.app',
+]
+
 if DEBUG:
-    CSRF_TRUSTED_ORIGINS = [
+    CSRF_TRUSTED_ORIGINS += [
         # Local development
         'http://localhost:5173',
         'http://127.0.0.1:5173',
-        # Local production preview / PWA testing
         'http://localhost:4173',
         'http://127.0.0.1:4173',
+        # Wildcards for dev tools
         'https://*.vercel.app',
-        # ngrok
         'https://*.ngrok.io',
         'https://*.ngrok-free.app',
         'https://*.ngrok-free.dev',
-    ]
-else:
-    CSRF_TRUSTED_ORIGINS = [
-        'https://webvault.online',
-        'https://www.webvault.online',
-        'https://webvault-production-860e.up.railway.app',
     ]
 
 
