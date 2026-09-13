@@ -298,17 +298,25 @@ if not DEBUG:
 # ─────────────────────────────────────────────
 # CORS
 # ─────────────────────────────────────────────
+# ─────────────────────────────────────────────
+# CORS
+# ─────────────────────────────────────────────
 CORS_ALLOWED_ORIGINS = [
-    # Local development (Vite dev server)
+    # Local development
     'http://localhost:5173',
     'http://127.0.0.1:5173',
-    # Local production preview / PWA testing (Vite preview)
     'http://localhost:4173',
     'http://127.0.0.1:4173',
-    # Production
+    # Railway (for testing directly)
+    'https://webvault-production-860e.up.railway.app',
+    # Production domains
     'https://webvault.online',
     'https://www.webvault.online',
-    'https://webvault-production-860e.up.railway.app',
+]
+
+# Allow Vercel preview URLs (they change on every push) + ngrok for dev
+CORS_ALLOWED_ORIGIN_REGEXES = [
+    r"^https://.*\.vercel\.app$",
 ]
 
 # Allow ngrok subdomains during development
@@ -342,6 +350,7 @@ if DEBUG:
         # Local production preview / PWA testing
         'http://localhost:4173',
         'http://127.0.0.1:4173',
+        'https://*.vercel.app',
         # ngrok
         'https://*.ngrok.io',
         'https://*.ngrok-free.app',
