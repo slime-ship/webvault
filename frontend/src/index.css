@@ -3,4 +3,12 @@
 @keyframes wv-spin {
   from { transform: rotate(0deg); }
   to   { transform: rotate(360deg); }
+} 
+@keyframes wv-slide-down {
+  from { opacity: 0; transform: translateY(-8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.animate-drawer {
+  animation: wv-slide-down 0.2s ease-out;
 }
