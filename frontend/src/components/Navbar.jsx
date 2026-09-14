@@ -17,6 +17,18 @@ function Navbar() {
     setMenuOpen(false)
   }, [location.pathname])
 
+  // Lock body scroll while drawer is open
+  useEffect(() => {
+    if (menuOpen) {
+      document.body.style.overflow = 'hidden'
+    } else {
+      document.body.style.overflow = ''
+    }
+    return () => {
+      document.body.style.overflow = ''
+    }
+  }, [menuOpen])
+
   // Fetch user (roles, staff status)
   useEffect(() => {
     const loadUser = async () => {
@@ -39,9 +51,27 @@ function Navbar() {
   const isBuyer = user?.is_buyer === true
   const isStaff = user?.is_staff === true
 
-  // Reusable link style
-  const linkClass =
-    'block rounded-lg px-4 py-3 text-sm font-medium text-slate-300 transition hover:bg-slate-900 hover:text-white'
+  // ─────────────────────────────────────────────
+  // Active-route helper
+  // ─────────────────────────────────────────────
+  const isActive = (path) => {
+    if (path === '/') return location.pathname === '/'
+    return location.pathname === path || location.pathname.startsWith(path + '/')
+  }
+
+  // Desktop link style (with active state)
+  const desktopLink = (path) =>
+    `text-sm font-medium transition ${
+      isActive(path) ? 'text-white' : 'text-slate-300 hover:text-white'
+    }`
+
+  // Mobile link style (with active state)
+  const linkClass = (path) =>
+    `block rounded-lg px-4 py-3 text-sm font-medium transition ${
+      isActive(path)
+        ? 'bg-indigo-600/15 text-indigo-300'
+        : 'text-slate-300 hover:bg-slate-900 hover:text-white'
+    }`
 
   const sectionLabel =
     'px-4 pt-4 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500'
@@ -55,20 +85,34 @@ function Navbar() {
           <Link
             to="/"
             onClick={closeMenu}
-            className="text-2xl font-bold tracking-tight text-white"
+            className="flex items-center gap-2 text-2xl font-bold tracking-tight text-white"
           >
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600/10 text-indigo-400">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-5 w-5"
+              >
+                <path d="M4 6 L12 18 L20 6" />
+              </svg>
+            </span>
             Web<span className="text-indigo-500">Vault</span>
           </Link>
 
           {/* Desktop Navigation */}
           <div className="hidden items-center gap-8 md:flex">
-            <Link to="/" className="text-sm font-medium text-slate-300 transition hover:text-white">
+            <Link to="/" className={desktopLink('/')}>
               Marketplace
             </Link>
-            <Link to="/sellers" className="text-sm font-medium text-slate-300 transition hover:text-white">
+            <Link to="/sellers" className={desktopLink('/sellers')}>
               Sellers
             </Link>
-            <Link to="/how-it-works" className="text-sm font-medium text-slate-300 transition hover:text-white">
+            <Link to="/how-it-works" className={desktopLink('/how-it-works')}>
               How It Works
             </Link>
           </div>
@@ -78,6 +122,7 @@ function Navbar() {
             {isAuthenticated ? (
               <>
                 <NotificationBell />
+
                 {isStaff && (
                   <Link
                     to="/admin"
@@ -86,12 +131,14 @@ function Navbar() {
                     Admin
                   </Link>
                 )}
+
                 <Link
                   to="/dashboard"
                   className="rounded-lg px-4 py-2 text-sm font-medium text-slate-300 transition hover:text-white"
                 >
                   Dashboard
                 </Link>
+
                 <button
                   onClick={logout}
                   className="rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-700"
@@ -138,68 +185,74 @@ function Navbar() {
 
         {/* ─────────── MOBILE DRAWER ─────────── */}
         {menuOpen && (
-          <div className="max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-slate-800 pb-6 md:hidden">
+          <div className="animate-drawer max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-slate-800 pb-6 md:hidden">
 
-            {/* Public */}
+            {/* ─── Explore ─── */}
             <div className={sectionLabel}>Explore</div>
-            <Link to="/" onClick={closeMenu} className={linkClass}>Marketplace</Link>
-            <Link to="/sellers" onClick={closeMenu} className={linkClass}>Sellers</Link>
-            <Link to="/how-it-works" onClick={closeMenu} className={linkClass}>How It Works</Link>
+            <Link to="/" onClick={closeMenu} className={linkClass('/')}>
+              Marketplace
+            </Link>
+            <Link to="/sellers" onClick={closeMenu} className={linkClass('/sellers')}>
+              Sellers
+            </Link>
+            <Link to="/how-it-works" onClick={closeMenu} className={linkClass('/how-it-works')}>
+              How It Works
+            </Link>
 
             {isAuthenticated ? (
               <>
-                {/* Seller section */}
+                {/* ─── Seller Dashboard ─── */}
                 {isSeller && (
                   <>
                     <div className={sectionLabel}>Seller Dashboard</div>
-                    <Link to="/dashboard" onClick={closeMenu} className={linkClass}>
+                    <Link to="/dashboard" onClick={closeMenu} className={linkClass('/dashboard')}>
                       Overview
                     </Link>
-                    <Link to="/dashboard/websites" onClick={closeMenu} className={linkClass}>
+                    <Link to="/dashboard/websites" onClick={closeMenu} className={linkClass('/dashboard/websites')}>
                       My Websites
                     </Link>
-                    <Link to="/dashboard/add-website" onClick={closeMenu} className={linkClass}>
+                    <Link to="/dashboard/add-website" onClick={closeMenu} className={linkClass('/dashboard/add-website')}>
                       Add Website
                     </Link>
-                    <Link to="/dashboard/earnings" onClick={closeMenu} className={linkClass}>
+                    <Link to="/dashboard/earnings" onClick={closeMenu} className={linkClass('/dashboard/earnings')}>
                       Earnings
                     </Link>
-                    <Link to="/dashboard/payouts" onClick={closeMenu} className={linkClass}>
+                    <Link to="/dashboard/payouts" onClick={closeMenu} className={linkClass('/dashboard/payouts')}>
                       Payouts
                     </Link>
-                    <Link to="/dashboard/bank-account" onClick={closeMenu} className={linkClass}>
+                    <Link to="/dashboard/bank-account" onClick={closeMenu} className={linkClass('/dashboard/bank-account')}>
                       Bank Account
                     </Link>
                   </>
                 )}
 
-                {/* Buyer section */}
+                {/* ─── Buyer ─── */}
                 {isBuyer && (
                   <>
                     <div className={sectionLabel}>
                       {isSeller ? 'Buyer' : 'My Account'}
                     </div>
                     {!isSeller && (
-                      <Link to="/buyer/dashboard" onClick={closeMenu} className={linkClass}>
+                      <Link to="/buyer/dashboard" onClick={closeMenu} className={linkClass('/buyer/dashboard')}>
                         Overview
                       </Link>
                     )}
-                    <Link to="/buyer/purchases" onClick={closeMenu} className={linkClass}>
+                    <Link to="/buyer/purchases" onClick={closeMenu} className={linkClass('/buyer/purchases')}>
                       My Purchases
                     </Link>
-                    <Link to="/buyer/rentals" onClick={closeMenu} className={linkClass}>
+                    <Link to="/buyer/rentals" onClick={closeMenu} className={linkClass('/buyer/rentals')}>
                       Active Rentals
                     </Link>
-                    <Link to="/buyer/installments" onClick={closeMenu} className={linkClass}>
+                    <Link to="/buyer/installments" onClick={closeMenu} className={linkClass('/buyer/installments')}>
                       Installments
                     </Link>
-                    <Link to="/buyer/orders" onClick={closeMenu} className={linkClass}>
+                    <Link to="/buyer/orders" onClick={closeMenu} className={linkClass('/buyer/orders')}>
                       Order History
                     </Link>
                   </>
                 )}
 
-                {/* Admin */}
+                {/* ─── Admin ─── */}
                 {isStaff && (
                   <>
                     <div className={sectionLabel}>Admin</div>
@@ -213,15 +266,18 @@ function Navbar() {
                   </>
                 )}
 
-                {/* Account */}
+                {/* ─── Account ─── */}
                 <div className={sectionLabel}>Account</div>
                 <div className="flex items-center justify-between px-4 py-3">
-                  <span className="text-sm font-medium text-slate-300">Notifications</span>
+                  <span className="text-sm font-medium text-slate-300">
+                    Notifications
+                  </span>
                   <NotificationBell />
                 </div>
-                <Link to="/dashboard/profile" onClick={closeMenu} className={linkClass}>
+                <Link to="/dashboard/profile" onClick={closeMenu} className={linkClass('/dashboard/profile')}>
                   Profile
                 </Link>
+
                 <button
                   onClick={() => {
                     logout()
