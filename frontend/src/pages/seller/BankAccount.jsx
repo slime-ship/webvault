@@ -92,6 +92,7 @@ function BankAccount() {
       const result = await saveBankAccount(form)
       setCurrent(result.bank_account)
       setSuccess('Bank account saved successfully.')
+      setTimeout(() => setSuccess(''), 3000)
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to save.')
     } finally {
@@ -103,7 +104,7 @@ function BankAccount() {
     return (
       <div className="min-h-screen bg-slate-950 text-white">
         <Navbar />
-        <p className="text-center py-20 text-slate-400">Loading...</p>
+        <p className="py-20 text-center text-slate-400">Loading...</p>
       </div>
     )
   }
@@ -112,46 +113,63 @@ function BankAccount() {
     <div className="min-h-screen bg-slate-950 text-white">
       <Navbar />
 
-      <div className="mx-auto max-w-2xl px-6 py-10">
-        <Link to="/dashboard/earnings" className="text-sm text-indigo-400 hover:text-indigo-300">
+      <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6 sm:py-10">
+
+        {/* ─── Back link ─── */}
+        <Link
+          to="/dashboard/earnings"
+          className="inline-flex text-sm text-indigo-400 hover:text-indigo-300"
+        >
           ← Back to Earnings
         </Link>
 
-        <h1 className="mt-4 text-3xl font-bold">Bank Account</h1>
-        <p className="mt-2 text-slate-400">
-          Add a bank account to receive payouts from WebVault.
-        </p>
+        {/* ─── Header ─── */}
+        <div className="mt-4">
+          <h1 className="text-2xl font-bold sm:text-3xl">Bank Account</h1>
+          <p className="mt-2 text-sm text-slate-400 sm:text-base">
+            Add a bank account to receive payouts from WebVault.
+          </p>
+        </div>
 
+        {/* ─── Alerts ─── */}
         {error && (
-          <div className="mt-6 rounded-xl border border-red-500/20 bg-red-500/10 px-5 py-4">
+          <div className="mt-5 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3">
             <p className="text-sm text-red-400">{error}</p>
           </div>
         )}
         {success && (
-          <div className="mt-6 rounded-xl border border-green-500/20 bg-green-500/10 px-5 py-4">
+          <div className="mt-5 rounded-xl border border-green-500/20 bg-green-500/10 px-4 py-3">
             <p className="text-sm text-green-400">{success}</p>
           </div>
         )}
 
+        {/* ─── Current Bank Account ─── */}
         {current && (
-          <div className="mt-6 rounded-2xl border border-green-500/30 bg-green-500/5 p-6">
-            <p className="text-xs font-semibold uppercase tracking-wider text-green-400">
+          <div className="mt-6 rounded-2xl border border-green-500/30 bg-green-500/5 p-4 sm:p-6">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-green-400 sm:text-xs">
               Current Bank Account
             </p>
-            <p className="mt-2 text-lg font-semibold">{current.account_name}</p>
-            <p className="text-sm text-slate-400">
+            <p className="mt-2 text-lg font-semibold text-white sm:text-xl">
+              {current.account_name}
+            </p>
+            <p className="mt-1 text-sm text-slate-400">
               {current.bank_name} · {current.account_number}
             </p>
           </div>
         )}
 
-        <div className="mt-8 rounded-2xl border border-slate-800 bg-slate-900 p-6 space-y-5">
+        {/* ─── Form ─── */}
+        <div className="mt-6 space-y-5 rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-6">
+
+          {/* Bank */}
           <div>
-            <label className="mb-2 block text-sm text-slate-300">Select Bank</label>
+            <label className="mb-2 block text-sm font-medium text-slate-300">
+              Select Bank
+            </label>
             <select
               value={form.bank_code}
               onChange={handleBankChange}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none focus:border-indigo-500"
+              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white outline-none focus:border-indigo-500 sm:text-base"
             >
               <option value="">Choose a bank...</option>
               {banks.map((b) => (
@@ -162,11 +180,20 @@ function BankAccount() {
             </select>
           </div>
 
+          {/* Account Number */}
           <div>
-            <label className="mb-2 block text-sm text-slate-300">Account Number</label>
-            <div className="flex gap-2">
+            <label className="mb-2 block text-sm font-medium text-slate-300">
+              Account Number
+            </label>
+
+            {/*
+              Mobile: input on top, Verify button below (full width)
+              Desktop: input + Verify side by side
+            */}
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2">
               <input
                 type="text"
+                inputMode="numeric"
                 value={form.account_number}
                 onChange={(e) =>
                   setForm((f) => ({
@@ -176,33 +203,51 @@ function BankAccount() {
                 }
                 maxLength={10}
                 placeholder="0123456789"
-                className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none focus:border-indigo-500"
+                className="w-full flex-1 rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white outline-none focus:border-indigo-500 sm:text-base"
               />
+
               <button
                 type="button"
                 onClick={handleResolve}
-                disabled={resolving || form.account_number.length !== 10 || !form.bank_code}
-                className="rounded-lg bg-slate-800 px-5 font-medium text-white transition hover:bg-slate-700 disabled:opacity-50"
+                disabled={
+                  resolving ||
+                  form.account_number.length !== 10 ||
+                  !form.bank_code
+                }
+                className="w-full rounded-lg bg-slate-800 px-5 py-3 text-sm font-medium text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
               >
-                {resolving ? 'Resolving...' : 'Verify'}
+                {resolving ? 'Verifying...' : 'Verify'}
               </button>
             </div>
           </div>
 
+          {/* Resolved name */}
           {resolvedName && (
             <div className="rounded-lg border border-indigo-500/30 bg-indigo-500/5 px-4 py-3">
               <p className="text-xs text-indigo-400">Account Name</p>
-              <p className="mt-1 font-semibold text-white">{resolvedName}</p>
+              <p className="mt-1 text-base font-semibold text-white">
+                {resolvedName}
+              </p>
             </div>
           )}
 
+          {/* Save */}
           <button
             onClick={handleSave}
             disabled={saving || !resolvedName}
-            className="w-full rounded-lg bg-indigo-600 py-3 font-semibold text-white transition hover:bg-indigo-500 disabled:opacity-50"
+            className="w-full rounded-lg bg-indigo-600 py-3 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50 sm:text-base"
           >
             {saving ? 'Saving...' : 'Save Bank Account'}
           </button>
+        </div>
+
+        {/* ─── Info note ─── */}
+        <div className="mt-6 rounded-2xl border border-slate-800 bg-slate-900/50 p-4 sm:p-5">
+          <p className="text-xs leading-6 text-slate-500 sm:text-sm">
+            💡 Your account details are verified with Paystack. Payouts are
+            processed to this account within 1–2 business days after admin
+            approval.
+          </p>
         </div>
       </div>
     </div>
