@@ -41,6 +41,8 @@ import AdminAuditLogs from './pages/admin/AdminAuditLogs'
 import SellerProfile from './pages/SellerProfile'
 import HowItWorks from './pages/HowItWorks'
 import SellersList from './pages/SellersList'
+import LandingPage from './pages/LandingPage'
+
 
 function App() {
   return (
@@ -48,7 +50,8 @@ function App() {
       <BrowserRouter>
         <Routes>
           {/* Public Routes */}
-          <Route path="/" element={<Home />} />
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/marketplace" element={<Home />} />
           <Route path="/website/:id" element={<WebsiteDetails />} />
           <Route path="/register" element={<Register />} />
           <Route path="/login" element={<Login />} />
