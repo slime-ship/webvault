@@ -55,8 +55,8 @@ function Navbar() {
   // Active-route helper
   // ─────────────────────────────────────────────
   const isActive = (path) => {
-    if (path === '/') return location.pathname === '/'
-    return location.pathname === path || location.pathname.startsWith(path + '/')
+  if (path === '/') return location.pathname === '/'
+  return location.pathname === path || location.pathname.startsWith(path + '/')
   }
 
   // Desktop link style (with active state)
@@ -106,9 +106,9 @@ function Navbar() {
 
           {/* Desktop Navigation */}
           <div className="hidden items-center gap-8 md:flex">
-            <Link to="/" className={desktopLink('/')}>
-              Marketplace
-            </Link>
+            <Link to="/marketplace" className={desktopLink('/marketplace')}>
+  Marketplace
+</Link>
             <Link to="/sellers" className={desktopLink('/sellers')}>
               Sellers
             </Link>
@@ -189,9 +189,9 @@ function Navbar() {
 
             {/* ─── Explore ─── */}
             <div className={sectionLabel}>Explore</div>
-            <Link to="/" onClick={closeMenu} className={linkClass('/')}>
-              Marketplace
-            </Link>
+            <Link to="/marketplace" onClick={closeMenu} className={linkClass('/marketplace')}>
+  Marketplace
+</Link>
             <Link to="/sellers" onClick={closeMenu} className={linkClass('/sellers')}>
               Sellers
             </Link>
