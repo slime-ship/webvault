@@ -18,6 +18,10 @@ class Payout(models.Model):
         related_name='payouts'
     )
     amount = models.DecimalField(max_digits=12, decimal_places=2)
+    available_after = models.DateTimeField(
+        null=True, blank=True,
+        help_text='Earliest date seller can withdraw this earning (escrow).'
+    )
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
     reference = models.CharField(max_length=100, unique=True)
 
@@ -81,6 +85,7 @@ class Order(models.Model):
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
     total_amount = models.DecimalField(max_digits=12, decimal_places=2)
     currency = models.CharField(max_length=3, default='USD')
+    completed_at = models.DateTimeField(null=True, blank=True)   # ← ADD
     payment_method = models.CharField(max_length=50, blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
