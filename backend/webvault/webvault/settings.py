@@ -396,3 +396,15 @@ if not DEBUG:
     SECURE_CONTENT_TYPE_NOSNIFF = True
     SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
     X_FRAME_OPTIONS = 'DENY'
+
+# ─────────────────────────────────────────────
+# CREDENTIAL ENCRYPTION
+# ─────────────────────────────────────────────
+CREDENTIAL_ENCRYPTION_KEY = os.environ.get('CREDENTIAL_ENCRYPTION_KEY', '')
+
+if not CREDENTIAL_ENCRYPTION_KEY:
+    if not DEBUG:
+        raise ValueError(
+            "CREDENTIAL_ENCRYPTION_KEY is required in production. "
+            "Generate with: python -c \"from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())\""
+        )
