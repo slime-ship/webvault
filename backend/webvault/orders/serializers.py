@@ -2,8 +2,7 @@ from rest_framework import serializers
 from django.utils import timezone
 from .models import Order, OrderItem, Payment, Transaction, Rental, InstallmentPlan, InstallmentPayment
 from marketplace.models import Website  # ← Import Website model
-from .models import Notification
-from .models import BankAccount, Payout
+from .models import *
 
 
 
@@ -164,3 +163,100 @@ class PayoutSerializer(serializers.ModelSerializer):
             'created_at', 'approved_at', 'paid_at',
         ]
         read_only_fields = fields
+
+
+class HandoverSellerSerializer(serializers.ModelSerializer):
+    """
+    What the SELLER sees when viewing their handover.
+    Includes credential labels but NOT decrypted values.
+    """
+    website_name = serializers.CharField(
+        source='order_item.website.name', read_only=True
+    )
+    buyer_username = serializers.CharField(
+        source='order_item.order.buyer.username', read_only=True
+    )
+    credential_labels = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Handover
+        fields = [
+            'id',
+            'order_item',
+            'website_name',
+            'buyer_username',
+            'status',
+            'delivery_files',
+            'delivery_notes',
+            'checklist',
+            'credential_labels',
+            'seller_prepared_at',
+            'buyer_confirmed_at',
+            'dispute_reason',
+            'dispute_raised_at',
+            'created_at',
+            'updated_at',
+        ]
+
+    def get_credential_labels(self, obj):
+        if not obj.credentials_encrypted:
+            return []
+        try:
+            from .encryption import decrypt_credentials
+            creds = decrypt_credentials(obj.credentials_encrypted)
+            # Return only labels, never values
+            return [
+                {'key': k, 'label': v.get('label', k)}
+                for k, v in creds.items()
+            ]
+        except Exception:
+            return []
+
+
+class HandoverBuyerViewSerializer(serializers.ModelSerializer):
+    """
+    What the BUYER sees when reviewing the handover.
+    Credential VALUES are hidden behind a separate reveal endpoint.
+    """
+    website_name = serializers.CharField(
+        source='order_item.website.name', read_only=True
+    )
+    seller_username = serializers.CharField(
+        source='order_item.website.owner.username', read_only=True
+    )
+    credential_labels = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Handover
+        fields = [
+            'id',
+            'order_item',
+            'website_name',
+            'seller_username',
+            'status',
+            'delivery_files',
+            'delivery_notes',
+            'checklist',
+            'credential_labels',
+            'seller_prepared_at',
+            'buyer_confirmed_at',
+            'dispute_reason',
+            'dispute_raised_at',
+            'reveal_count',
+            'last_revealed_at',
+            'created_at',
+            'updated_at',
+        ]
+
+    def get_credential_labels(self, obj):
+        if not obj.credentials_encrypted:
+            return []
+        try:
+            from .encryption import decrypt_credentials
+            creds = decrypt_credentials(obj.credentials_encrypted)
+            return [
+                {'key': k, 'label': v.get('label', k)}
+                for k, v in creds.items()
+            ]
+        except Exception:
+            return []
