@@ -192,3 +192,81 @@ class BankAccount(models.Model):
 
     def __str__(self):
         return f"{self.seller.username} - {self.bank_name} - {self.account_number}"
+
+class Handover(models.Model):
+    """
+    Structured delivery of a website/product from seller to buyer.
+    Created automatically when an OrderItem is paid.
+    """
+    STATUS_CHOICES = [
+        ('pending', 'Awaiting Seller'),
+        ('prepared', 'Awaiting Buyer Confirmation'),
+        ('completed', 'Completed'),
+        ('disputed', 'Disputed'),
+        ('cancelled', 'Cancelled'),
+    ]
+
+    order_item = models.OneToOneField(
+        OrderItem,
+        on_delete=models.CASCADE,
+        related_name='handover',
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default='pending',
+    )
+
+    # ─── Delivery payload ───
+    delivery_files = models.JSONField(
+        default=list,
+        blank=True,
+        help_text='List of {name, url, size} dicts pointing to Supabase files.',
+    )
+    delivery_notes = models.TextField(
+        blank=True,
+        help_text='Freeform instructions for the buyer.',
+    )
+    credentials_encrypted = models.TextField(
+        blank=True,
+        help_text='Fernet-encrypted JSON of credential entries.',
+    )
+    checklist = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text='{item_key: bool} — tracks handover completeness.',
+    )
+
+    # ─── Timeline ───
+    seller_prepared_at = models.DateTimeField(null=True, blank=True)
+    buyer_confirmed_at = models.DateTimeField(null=True, blank=True)
+
+    # ─── Dispute ───
+    dispute_reason = models.TextField(blank=True)
+    dispute_raised_at = models.DateTimeField(null=True, blank=True)
+
+    # ─── Credential reveal tracking ───
+    reveal_count = models.PositiveIntegerField(default=0)
+    last_revealed_at = models.DateTimeField(null=True, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"Handover for OrderItem #{self.order_item_id} — {self.status}"
+
+    # ─── Convenience properties ───
+    @property
+    def seller(self):
+        return self.order_item.website.owner
+
+    @property
+    def buyer(self):
+        return self.order_item.order.buyer
+
+    @property
+    def is_completed(self):
+        return self.status == 'completed'
