@@ -46,7 +46,7 @@ import LandingPage from './pages/LandingPage'
 
 function App() {
   return (
-    <AuthProvider>                            {/* ← WRAP EVERYTHING */}
+    <AuthProvider>                            
       <BrowserRouter>
         <Routes>
           {/* Public Routes */}
@@ -79,7 +79,7 @@ function App() {
 
             {/* Shared Order Routes */}
             <Route path="/orders/:id" element={<OrderConfirmation />} />
-
+            <Route path="/handover/:orderItemId" element={<HandoverPage />} />
             <Route path="/dashboard/bank-account" element={<BankAccount />} />
             <Route path="/dashboard/payouts" element={<Payouts />} />
             <Route path="/payment/callback" element={<PaymentCallback />} />
