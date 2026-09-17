@@ -1,9 +1,5 @@
 from django.urls import path
-from .views import paystack_webhook
-from .views import OrderDeleteView
 from .views import *
-from .views import exchange_rate_view
-from .views import initialize_payment, verify_payment
 
 urlpatterns = [
     # Order endpoints
@@ -11,6 +7,31 @@ urlpatterns = [
     path('orders/create/', OrderCreateView.as_view(), name='order-create'),
     path('orders/<int:pk>/', OrderDetailView.as_view(), name='order-detail'),
     path('orders/<int:pk>/delete/', OrderDeleteView.as_view(), name='order-delete'),
+    path(
+        'order-items/<int:order_item_id>/handover/',
+        HandoverDetailView.as_view(),
+        name='handover-detail',
+    ),
+    path(
+        'order-items/<int:order_item_id>/handover/prepare/',
+        HandoverPrepareView.as_view(),
+        name='handover-prepare',
+    ),
+    path(
+        'order-items/<int:order_item_id>/handover/reveal/',
+        HandoverRevealView.as_view(),
+        name='handover-reveal',
+    ),
+    path(
+        'order-items/<int:order_item_id>/handover/confirm/',
+        HandoverConfirmView.as_view(),
+        name='handover-confirm',
+    ),
+    path(
+        'order-items/<int:order_item_id>/handover/dispute/',
+        HandoverDisputeView.as_view(),
+        name='handover-dispute',
+    ),
     
     # Buyer dashboard endpoints
     path('buyer/dashboard/stats/', BuyerDashboardStatsView.as_view(), name='buyer-dashboard-stats'),
