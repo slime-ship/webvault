@@ -10,6 +10,8 @@ import Dashboard from './pages/Dashboard'
 import MyWebsites from './pages/MyWebsites'
 import AddWebsite from './pages/AddWebsite'
 import EditWebsite from './pages/EditWebsite'
+import HandoverPage from './pages/HandoverPage'
+
 import OrderConfirmation from './pages/OrderConfirmation'
 import InstallPrompt from './components/InstallPrompt'
 
