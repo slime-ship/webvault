@@ -1481,3 +1481,401 @@ class AdminPayoutRejectView(APIView):
             'message': 'Payout rejected.',
             'payout': PayoutSerializer(payout).data,
         })
+# ----------------------------------------------------------------------
+# HANDOVER — CREATE ON PAYMENT
+# ----------------------------------------------------------------------
+
+def ensure_handover(order_item):
+    """
+    Idempotent: creates a Handover for an OrderItem if missing.
+    Called from payment confirmation flows.
+    """
+    handover, created = Handover.objects.get_or_create(
+        order_item=order_item,
+        defaults={'status': 'pending'},
+    )
+    return handover
+
+
+# ----------------------------------------------------------------------
+# HANDOVER — READ (context-aware)
+# ----------------------------------------------------------------------
+
+class HandoverDetailView(APIView):
+    """
+    Buyer or seller can fetch the handover for their order_item.
+    Returns a role-appropriate serialized view.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, order_item_id):
+        try:
+            item = OrderItem.objects.select_related(
+                'website', 'website__owner', 'order', 'order__buyer'
+            ).get(id=order_item_id)
+        except OrderItem.DoesNotExist:
+            return Response({'error': 'Order item not found.'}, status=404)
+
+        user = request.user
+        is_buyer = item.order.buyer_id == user.id
+        is_seller = item.website.owner_id == user.id
+
+        if not (is_buyer or is_seller):
+            return Response({'error': 'Not authorized.'}, status=403)
+
+        # Order must be paid for handover to exist
+        if item.order.status not in ('paid', 'completed'):
+            return Response(
+                {'error': 'Handover is only available after payment is confirmed.'},
+                status=400,
+            )
+
+        handover = ensure_handover(item)
+
+        serializer_class = (
+            HandoverBuyerViewSerializer if is_buyer
+            else HandoverSellerSerializer
+        )
+        return Response({
+            'role': 'buyer' if is_buyer else 'seller',
+            'handover': serializer_class(handover).data,
+        })
+
+
+# ----------------------------------------------------------------------
+# HANDOVER — SELLER PREPARES
+# ----------------------------------------------------------------------
+
+class HandoverPrepareView(APIView):
+    """
+    Seller submits delivery files, notes, credentials, and checklist.
+    Once submitted, buyer is notified.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def post(self, request, order_item_id):
+        try:
+            item = OrderItem.objects.select_related(
+                'website', 'website__owner', 'order', 'order__buyer'
+            ).get(id=order_item_id)
+        except OrderItem.DoesNotExist:
+            return Response({'error': 'Order item not found.'}, status=404)
+
+        if item.website.owner_id != request.user.id:
+            return Response({'error': 'Only the seller can prepare handover.'}, status=403)
+
+        if item.order.status not in ('paid', 'completed'):
+            return Response(
+                {'error': 'Payment must be confirmed before handover.'},
+                status=400,
+            )
+
+        handover = ensure_handover(item)
+
+        if handover.status == 'completed':
+            return Response(
+                {'error': 'Handover is already completed.'},
+                status=400,
+            )
+
+        # ─── Parse payload ───
+        delivery_files = request.data.get('delivery_files', [])
+        delivery_notes = request.data.get('delivery_notes', '').strip()
+        checklist = request.data.get('checklist', {})
+        credentials = request.data.get('credentials', {})
+
+        # ─── Validate ───
+        if not isinstance(delivery_files, list):
+            return Response({'error': 'delivery_files must be a list.'}, status=400)
+
+        if not isinstance(checklist, dict):
+            return Response({'error': 'checklist must be an object.'}, status=400)
+
+        if not delivery_notes and not delivery_files and not credentials:
+            return Response(
+                {'error': 'Provide at least files, notes, or credentials.'},
+                status=400,
+            )
+
+        # ─── Encrypt credentials ───
+        try:
+            encrypted = encrypt_credentials(credentials) if credentials else ''
+        except EncryptionError as e:
+            return Response({'error': str(e)}, status=400)
+
+        # ─── Persist ───
+        handover.delivery_files = delivery_files
+        handover.delivery_notes = delivery_notes
+        handover.checklist = checklist
+        handover.credentials_encrypted = encrypted
+        handover.seller_prepared_at = timezone.now()
+        handover.status = 'prepared'
+        handover.save()
+
+        # ─── Notify buyer ───
+        Notification.objects.create(
+            recipient=item.order.buyer,
+            message=(
+                f"🎁 Your handover for '{item.website.name}' is ready. "
+                f"Review the delivery and confirm receipt."
+            ),
+            link=f"/orders/{item.order.id}/handover",
+        )
+
+        # ─── Audit log ───
+        log_action(
+            request=request,
+            action='update',
+            obj=handover,
+            object_type='Handover',
+            description=f"Seller prepared handover for '{item.website.name}'",
+            metadata={
+                'order_id': item.order.id,
+                'files_count': len(delivery_files),
+                'has_credentials': bool(credentials),
+            },
+        )
+
+        return Response({
+            'message': 'Handover submitted. Buyer has been notified.',
+            'handover': HandoverSellerSerializer(handover).data,
+        })
+
+
+# ----------------------------------------------------------------------
+# HANDOVER — BUYER REVEALS CREDENTIALS
+# ----------------------------------------------------------------------
+
+class HandoverRevealView(APIView):
+    """
+    Buyer reveals encrypted credentials for a limited time.
+    Every reveal is audit-logged.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, order_item_id):
+        try:
+            item = OrderItem.objects.select_related(
+                'website', 'order', 'order__buyer'
+            ).get(id=order_item_id)
+        except OrderItem.DoesNotExist:
+            return Response({'error': 'Order item not found.'}, status=404)
+
+        if item.order.buyer_id != request.user.id:
+            return Response(
+                {'error': 'Only the buyer can reveal credentials.'},
+                status=403,
+            )
+
+        try:
+            handover = Handover.objects.get(order_item=item)
+        except Handover.DoesNotExist:
+            return Response({'error': 'Handover not found.'}, status=404)
+
+        if handover.status not in ('prepared', 'completed', 'disputed'):
+            return Response(
+                {'error': 'Credentials are not available yet.'},
+                status=400,
+            )
+
+        if not handover.credentials_encrypted:
+            return Response({'credentials': []})
+
+        try:
+            creds = decrypt_credentials(handover.credentials_encrypted)
+        except EncryptionError as e:
+            return Response({'error': str(e)}, status=500)
+
+        # ─── Update reveal tracking ───
+        handover.reveal_count = models.F('reveal_count') + 1
+        handover.last_revealed_at = timezone.now()
+        handover.save(update_fields=['reveal_count', 'last_revealed_at'])
+        handover.refresh_from_db()
+
+        # ─── Audit log (critical for disputes) ───
+        log_action(
+            request=request,
+            action='other',
+            obj=handover,
+            object_type='Handover',
+            description=f"Buyer revealed credentials for '{item.website.name}'",
+            metadata={
+                'order_id': item.order.id,
+                'reveal_count': handover.reveal_count,
+            },
+        )
+
+        # ─── Return decrypted values ───
+        return Response({
+            'credentials': [
+                {'key': k, 'label': v.get('label', k), 'value': v.get('value', '')}
+                for k, v in creds.items()
+            ],
+            'reveal_count': handover.reveal_count,
+        })
+
+
+# ----------------------------------------------------------------------
+# HANDOVER — BUYER CONFIRMS RECEIPT
+# ----------------------------------------------------------------------
+
+class HandoverConfirmView(APIView):
+    """
+    Buyer confirms the handover is complete.
+    This finalizes the order and starts the escrow timer.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, order_item_id):
+        try:
+            item = OrderItem.objects.select_related(
+                'website', 'order', 'order__buyer'
+            ).get(id=order_item_id)
+        except OrderItem.DoesNotExist:
+            return Response({'error': 'Order item not found.'}, status=404)
+
+        if item.order.buyer_id != request.user.id:
+            return Response({'error': 'Only the buyer can confirm.'}, status=403)
+
+        try:
+            handover = Handover.objects.get(order_item=item)
+        except Handover.DoesNotExist:
+            return Response({'error': 'Handover not found.'}, status=404)
+
+        if handover.status != 'prepared':
+            return Response(
+                {'error': f'Cannot confirm handover in status: {handover.status}.'},
+                status=400,
+            )
+
+        now = timezone.now()
+
+        # ─── Finalize handover ───
+        handover.status = 'completed'
+        handover.buyer_confirmed_at = now
+        handover.save(update_fields=['status', 'buyer_confirmed_at'])
+
+        # ─── Finalize order ───
+        order = item.order
+        # Only mark the order completed if ALL items are handover-completed
+        all_done = all(
+            hasattr(i, 'handover') and i.handover.status == 'completed'
+            for i in order.items.all()
+        )
+        if all_done:
+            order.status = 'completed'
+            order.completed_at = now
+            order.save(update_fields=['status', 'completed_at'])
+
+        # ─── Notify seller ───
+        seller = item.website.owner
+        Notification.objects.create(
+            recipient=seller,
+            message=(
+                f"✅ {item.order.buyer.username} confirmed receipt of "
+                f"'{item.website.name}'. Payout will be available in 7 days."
+            ),
+            link=f"/orders/{item.order.id}/handover",
+        )
+
+        # ─── Audit log ───
+        log_action(
+            request=request,
+            action='payment_success',
+            obj=handover,
+            object_type='Handover',
+            description=f"Buyer confirmed handover for '{item.website.name}'",
+            metadata={
+                'order_id': order.id,
+                'completed_at': now.isoformat(),
+            },
+        )
+
+        return Response({
+            'message': 'Handover confirmed. Thank you!',
+            'handover': HandoverBuyerViewSerializer(handover).data,
+        })
+
+
+# ----------------------------------------------------------------------
+# HANDOVER — BUYER RAISES DISPUTE
+# ----------------------------------------------------------------------
+
+class HandoverDisputeView(APIView):
+    """
+    Buyer disputes the handover (files missing, wrong credentials, etc.)
+    Admin reviews.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, order_item_id):
+        try:
+            item = OrderItem.objects.select_related(
+                'website', 'order', 'order__buyer'
+            ).get(id=order_item_id)
+        except OrderItem.DoesNotExist:
+            return Response({'error': 'Order item not found.'}, status=404)
+
+        if item.order.buyer_id != request.user.id:
+            return Response({'error': 'Only the buyer can dispute.'}, status=403)
+
+        try:
+            handover = Handover.objects.get(order_item=item)
+        except Handover.DoesNotExist:
+            return Response({'error': 'Handover not found.'}, status=404)
+
+        if handover.status not in ('prepared',):
+            return Response(
+                {'error': 'You can only dispute a prepared handover.'},
+                status=400,
+            )
+
+        reason = request.data.get('reason', '').strip()
+        if not reason:
+            return Response({'error': 'Dispute reason is required.'}, status=400)
+
+        handover.status = 'disputed'
+        handover.dispute_reason = reason[:2000]
+        handover.dispute_raised_at = timezone.now()
+        handover.save()
+
+        # ─── Notify seller ───
+        Notification.objects.create(
+            recipient=item.website.owner,
+            message=(
+                f"⚠️ {item.order.buyer.username} disputed the handover of "
+                f"'{item.website.name}'. Please review their concern."
+            ),
+            link=f"/orders/{item.order.id}/handover",
+        )
+
+        # ─── Notify admins ───
+        User = get_user_model()
+        for admin_user in User.objects.filter(is_staff=True, is_active=True):
+            Notification.objects.create(
+                recipient=admin_user,
+                message=(
+                    f"🚨 Dispute raised on Order #{item.order.id} — "
+                    f"'{item.website.name}'"
+                ),
+                link=f"/admin/disputes",
+            )
+
+        # ─── Audit log ───
+        log_action(
+            request=request,
+            action='other',
+            obj=handover,
+            object_type='Handover',
+            description=f"Buyer disputed handover for '{item.website.name}'",
+            metadata={
+                'order_id': item.order.id,
+                'reason': reason[:500],
+            },
+        )
+
+        return Response({
+            'message': 'Dispute submitted. An admin will review it.',
+            'handover': HandoverBuyerViewSerializer(handover).data,
+        })
