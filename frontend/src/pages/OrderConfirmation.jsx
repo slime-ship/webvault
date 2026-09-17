@@ -27,11 +27,12 @@ function OrderConfirmation() {
   // Exchange rate for USD → NGN preview
   const [rate, setRate] = useState(null)
 
-  // ─────────────────────────────────────────────
   // Review state
-  // ─────────────────────────────────────────────
   const [reviewStatus, setReviewStatus] = useState(null)
-  // Shape: { eligible: bool, has_review: bool, existing_review: obj|null }
+
+  // Handover state
+  const [handover, setHandover] = useState(null)
+  // Shape: { role: 'buyer'|'seller', handover: {...} } or null
 
   // ─────────────────────────────────────────────
   // Load current user
@@ -116,11 +117,31 @@ function OrderConfirmation() {
     checkReview()
   }, [order])
 
-  /*
-  |--------------------------------------------------------------------------
-  | PAY NOW HANDLER
-  |--------------------------------------------------------------------------
-  */
+  // ─────────────────────────────────────────────
+  // Load handover info (buyer or seller, paid orders only)
+  // ─────────────────────────────────────────────
+  useEffect(() => {
+    const loadHandover = async () => {
+      if (!order || !me) return
+      if (!['paid', 'completed'].includes(order.status)) return
+      if (!order.items || order.items.length === 0) return
+
+      try {
+        const res = await api.get(
+          `/order-items/${order.items[0].id}/handover/`
+        )
+        setHandover(res.data)
+      } catch (err) {
+        // Silent fail — handover card just won't show
+        console.error('Handover fetch failed:', err)
+      }
+    }
+    loadHandover()
+  }, [order, me])
+
+  // ─────────────────────────────────────────────
+  // PAY NOW HANDLER
+  // ─────────────────────────────────────────────
   const handlePay = async () => {
     setPaying(true)
     setPayError('')
@@ -143,11 +164,9 @@ function OrderConfirmation() {
     }
   }
 
-  /*
-  |--------------------------------------------------------------------------
-  | CANCEL ORDER HANDLER
-  |--------------------------------------------------------------------------
-  */
+  // ─────────────────────────────────────────────
+  // CANCEL ORDER HANDLER
+  // ─────────────────────────────────────────────
   const handleDeleteOrder = async () => {
     if (
       !window.confirm(
@@ -165,19 +184,14 @@ function OrderConfirmation() {
       navigate('/buyer/orders', { replace: true })
     } catch (err) {
       console.error('Delete error:', err)
-      setDeleteError(
-        err.response?.data?.error || 'Failed to cancel order.'
-      )
+      setDeleteError(err.response?.data?.error || 'Failed to cancel order.')
       setDeleting(false)
     }
   }
 
-  /*
-  |--------------------------------------------------------------------------
-  | RENDER HELPERS
-  |--------------------------------------------------------------------------
-  */
-
+  // ─────────────────────────────────────────────
+  // RENDER HELPERS
+  // ─────────────────────────────────────────────
   const getStatusColor = (status) => {
     const colors = {
       pending: 'text-yellow-400 bg-yellow-500/10',
@@ -202,12 +216,9 @@ function OrderConfirmation() {
     return `${currency || 'USD'} ${Number(amount).toLocaleString()}`
   }
 
-  /*
-  |--------------------------------------------------------------------------
-  | LOADING / ERROR / NOT FOUND
-  |--------------------------------------------------------------------------
-  */
-
+  // ─────────────────────────────────────────────
+  // LOADING / ERROR / NOT FOUND
+  // ─────────────────────────────────────────────
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-950 text-white">
@@ -256,31 +267,29 @@ function OrderConfirmation() {
     )
   }
 
-  /*
-  |--------------------------------------------------------------------------
-  | ROLE DETECTION
-  |--------------------------------------------------------------------------
-  */
+  // ─────────────────────────────────────────────
+  // ROLE DETECTION
+  // ─────────────────────────────────────────────
   const isBuyer = me && order && me.id === order.buyer
   const isSeller = me && order && !isBuyer
 
-  // USD → NGN conversion preview (only for pending USD orders)
+  // USD → NGN conversion preview
   const isUSD = order.currency?.toUpperCase() === 'USD'
   const ngnPreview =
     rate && isUSD ? Math.round(Number(order.total_amount) * rate) : null
 
-  /*
-  |--------------------------------------------------------------------------
-  | MAIN RENDER
-  |--------------------------------------------------------------------------
-  */
+  // Handover shortcut data
+  const handoverStatus = handover?.handover?.status
+  const handoverItemId = order.items?.[0]?.id
+  const showHandover = ['paid', 'completed'].includes(order.status) && handoverItemId
 
   return (
     <div className="min-h-screen bg-slate-950 text-white">
       <Navbar />
 
       <main className="mx-auto max-w-4xl px-6 py-10">
-        {/* Header */}
+
+        {/* ─── Header ─── */}
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <p className="text-sm font-medium text-indigo-400">
@@ -290,14 +299,17 @@ function OrderConfirmation() {
             <p className="mt-2 text-slate-400">
               {isBuyer && order.status === 'paid' &&
                 'Your payment was successful. Thank you!'}
+              {isBuyer && order.status === 'completed' &&
+                'Your order is complete. Thanks for using WebVault!'}
               {isBuyer && order.status === 'pending' &&
                 'Complete your payment to finalize this order.'}
               {isSeller && order.status === 'pending' &&
                 'The buyer has not completed payment yet.'}
               {isSeller && order.status === 'paid' &&
-                'Payment received! Get ready to hand over the website.'}
-              {order.status === 'cancelled' &&
-                'This order was cancelled.'}
+                'Payment received! Prepare the handover for your buyer.'}
+              {isSeller && order.status === 'completed' &&
+                'Handover confirmed. Payout available in 7 days.'}
+              {order.status === 'cancelled' && 'This order was cancelled.'}
             </p>
           </div>
           <Link
@@ -308,32 +320,43 @@ function OrderConfirmation() {
           </Link>
         </div>
 
-        {/* Payment error banner */}
+        {/* ─── Error banners ─── */}
         {payError && (
           <div className="mt-6 rounded-xl border border-red-500/20 bg-red-500/10 px-5 py-4">
             <p className="text-sm text-red-400">{payError}</p>
           </div>
         )}
-
-        {/* Delete error banner */}
         {deleteError && (
           <div className="mt-6 rounded-xl border border-red-500/20 bg-red-500/10 px-5 py-4">
             <p className="text-sm text-red-400">{deleteError}</p>
           </div>
         )}
 
-        {/* Seller info banner */}
+        {/* ─── Seller banner ─── */}
         {isSeller && (
           <div className="mt-6 rounded-xl border border-yellow-500/20 bg-yellow-500/5 px-5 py-4">
             <p className="text-sm text-yellow-300">
-              👋 You're viewing this order as the <strong>seller</strong>. 
+              👋 You're viewing this order as the <strong>seller</strong>.
               {order.status === 'pending' && ' The buyer still needs to complete payment.'}
-              {order.status === 'paid' && ' The buyer has paid — please prepare to transfer the website.'}
+              {order.status === 'paid' && ' The buyer has paid — prepare the handover.'}
+              {order.status === 'completed' && ' Handover confirmed. Payout available in 7 days.'}
             </p>
           </div>
         )}
 
-        {/* Order status banner */}
+        {/* ═══════════════════════════════════════ */}
+        {/* HANDOVER CARD (buyer + seller, paid orders) */}
+        {/* ═══════════════════════════════════════ */}
+        {showHandover && handover && (
+          <HandoverCard
+            role={isSeller ? 'seller' : 'buyer'}
+            handover={handover.handover}
+            orderItemId={handoverItemId}
+            navigate={navigate}
+          />
+        )}
+
+        {/* ─── Order status banner ─── */}
         <div className="mt-8 rounded-2xl border border-slate-800 bg-slate-900 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
@@ -361,7 +384,7 @@ function OrderConfirmation() {
           </div>
         </div>
 
-        {/* Order Items */}
+        {/* ─── Order Items ─── */}
         <div className="mt-8 rounded-2xl border border-slate-800 bg-slate-900 p-6">
           <h2 className="text-xl font-semibold">Order Items</h2>
 
@@ -409,11 +432,13 @@ function OrderConfirmation() {
           )}
         </div>
 
-        {/* Payment / Next Steps */}
+        {/* ─── Payment / Next Steps ─── */}
         <div className="mt-8 rounded-2xl border border-indigo-500/20 bg-indigo-500/5 p-6">
           <h2 className="text-lg font-semibold">
             {order.status === 'paid'
               ? 'Payment Complete'
+              : order.status === 'completed'
+              ? 'Order Complete'
               : order.status === 'cancelled'
               ? 'Order Cancelled'
               : isSeller
@@ -422,26 +447,23 @@ function OrderConfirmation() {
           </h2>
 
           <p className="mt-2 text-sm leading-6 text-slate-400">
-            {/* Buyer messaging */}
             {isBuyer && order.status === 'pending' &&
               'Click "Pay Now" below to complete your payment securely via Paystack. You will be redirected to a secure checkout page. You can also cancel this order if you changed your mind.'}
             {isBuyer && order.status === 'paid' &&
-              'Your payment has been confirmed. The seller has been notified and your order is being processed.'}
+              'Your payment has been confirmed. The seller will prepare your handover shortly.'}
 
-            {/* Seller messaging */}
             {isSeller && order.status === 'pending' &&
               'The buyer has created this order but has not completed payment yet. You will be notified as soon as payment is confirmed.'}
             {isSeller && order.status === 'paid' &&
-              'The buyer has completed payment. Please reach out to them to complete the website handover.'}
+              'The buyer has paid. Prepare the handover so they can receive their purchase.'}
 
-            {/* Shared */}
             {order.status === 'completed' &&
               'This order is complete. Thank you for using WebVault!'}
             {order.status === 'cancelled' &&
               'This order was cancelled. If you believe this is a mistake, please contact support.'}
           </p>
 
-          {/* NGN CONVERSION PREVIEW (buyer only, pending USD orders) */}
+          {/* NGN conversion preview */}
           {isBuyer && order.status === 'pending' && ngnPreview && (
             <div className="mt-4 rounded-lg border border-blue-500/20 bg-blue-500/5 px-4 py-3">
               <p className="text-sm text-blue-300">
@@ -461,7 +483,7 @@ function OrderConfirmation() {
           )}
 
           <div className="mt-5 flex flex-wrap gap-3">
-            {/* Buyer actions */}
+            {/* Buyer pending actions */}
             {isBuyer && order.status === 'pending' && (
               <>
                 <button
@@ -491,6 +513,7 @@ function OrderConfirmation() {
               </>
             )}
 
+            {/* Buyer paid actions */}
             {isBuyer && order.status === 'paid' && (
               <Link
                 to="/buyer/purchases"
@@ -519,13 +542,11 @@ function OrderConfirmation() {
           </div>
         </div>
 
-        {/* ───────────────────────────────────────────── */}
-        {/* REVIEW SECTION — buyer only, on paid orders   */}
-        {/* ───────────────────────────────────────────── */}
+        {/* ─── Review Section (buyer only, paid orders) ─── */}
         {isBuyer && order.status === 'paid' && reviewStatus && (
           <>
             {reviewStatus.has_review && reviewStatus.existing_review ? (
-              // Already reviewed → show their review
+              // Already reviewed
               <div className="mt-8 rounded-2xl border border-slate-800 bg-slate-900 p-6">
                 <div className="flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
@@ -566,7 +587,7 @@ function OrderConfirmation() {
                 )}
               </div>
             ) : reviewStatus.eligible ? (
-              // Eligible → show the review form
+              // Eligible → show form
               <ReviewForm
                 orderItemId={order.items[0].id}
                 onSubmitted={(review) => {
@@ -590,7 +611,7 @@ function OrderConfirmation() {
                     </p>
                     <p className="mt-1 text-sm text-slate-400">
                       {order.items[0]?.type === 'rental'
-                        ? 'You can leave a review for this rental 7 days after the rental starts. This gives you time to experience the website fully.'
+                        ? 'You can leave a review for this rental 7 days after the rental starts.'
                         : 'Review will be available after payment is fully confirmed.'}
                     </p>
                   </div>
@@ -600,13 +621,131 @@ function OrderConfirmation() {
           </>
         )}
 
-        {/* Payment security note (buyer only, pending) */}
+        {/* ─── Security note ─── */}
         {isBuyer && order.status === 'pending' && (
           <p className="mt-4 text-center text-xs text-slate-500">
             🔒 Payments are securely processed by Paystack. We never store your card details.
           </p>
         )}
       </main>
+    </div>
+  )
+}
+
+/* ═══════════════════════════════════════════ */
+/* HANDOVER CARD                                */
+/* ═══════════════════════════════════════════ */
+
+function HandoverCard({ role, handover, orderItemId, navigate }) {
+  if (!handover) return null
+
+  const status = handover.status
+
+  // Status → styles + message
+  const config = {
+    pending: {
+      icon: '⏳',
+      title: role === 'seller' ? 'Prepare your handover' : 'Awaiting seller',
+      body: role === 'seller'
+        ? 'Upload files, credentials, and notes so the buyer can receive their purchase.'
+        : "The seller has been notified and will prepare your handover soon.",
+      cta: role === 'seller' ? 'Prepare Handover' : null,
+      color: 'border-yellow-500/30 bg-yellow-500/5',
+      badgeColor: 'bg-yellow-500/10 text-yellow-400',
+      badge: 'Pending',
+    },
+    prepared: {
+      icon: role === 'buyer' ? '🎁' : '📤',
+      title: role === 'buyer' ? 'Your purchase is ready!' : 'Handover submitted',
+      body: role === 'buyer'
+        ? 'Review the delivery and confirm receipt, or raise a dispute if something is missing.'
+        : "Waiting for the buyer to confirm receipt. They've been notified.",
+      cta: role === 'buyer' ? 'Review & Confirm' : 'View Handover',
+      color: 'border-blue-500/30 bg-blue-500/5',
+      badgeColor: 'bg-blue-500/10 text-blue-400',
+      badge: role === 'buyer' ? 'Ready for you' : 'Awaiting Buyer',
+    },
+    completed: {
+      icon: '✅',
+      title: 'Handover complete',
+      body: role === 'buyer'
+        ? 'You confirmed receipt. Everything is settled — enjoy your purchase!'
+        : 'The buyer confirmed receipt. Your earnings will be available in 7 days.',
+      cta: 'View Handover',
+      color: 'border-green-500/30 bg-green-500/5',
+      badgeColor: 'bg-green-500/10 text-green-400',
+      badge: 'Completed',
+    },
+    disputed: {
+      icon: '⚠️',
+      title: 'Dispute in progress',
+      body: 'The buyer raised a concern. An admin will review and respond shortly.',
+      cta: 'View Details',
+      color: 'border-red-500/30 bg-red-500/5',
+      badgeColor: 'bg-red-500/10 text-red-400',
+      badge: 'Disputed',
+    },
+    cancelled: {
+      icon: '🚫',
+      title: 'Handover cancelled',
+      body: 'This handover was cancelled.',
+      cta: null,
+      color: 'border-slate-700 bg-slate-900/50',
+      badgeColor: 'bg-slate-500/10 text-slate-400',
+      badge: 'Cancelled',
+    },
+  }[status] || {
+    icon: '📦',
+    title: 'Handover',
+    body: '',
+    cta: 'View Handover',
+    color: 'border-slate-800 bg-slate-900',
+    badgeColor: 'bg-slate-500/10 text-slate-400',
+    badge: status,
+  }
+
+  return (
+    <div className={`mt-6 rounded-2xl border p-6 ${config.color}`}>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start gap-4">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-slate-950/50 text-2xl">
+            {config.icon}
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-lg font-semibold text-white">
+                {config.title}
+              </h3>
+              <span className={`rounded-full px-3 py-1 text-xs font-medium ${config.badgeColor}`}>
+                {config.badge}
+              </span>
+            </div>
+            <p className="mt-1 text-sm leading-6 text-slate-300">
+              {config.body}
+            </p>
+            {handover.seller_prepared_at && (
+              <p className="mt-1 text-xs text-slate-500">
+                Prepared {new Date(handover.seller_prepared_at).toLocaleDateString()}
+              </p>
+            )}
+            {handover.buyer_confirmed_at && (
+              <p className="mt-1 text-xs text-green-500">
+                Confirmed {new Date(handover.buyer_confirmed_at).toLocaleDateString()}
+              </p>
+            )}
+          </div>
+        </div>
+
+        {config.cta && (
+          <button
+            type="button"
+            onClick={() => navigate(`/handover/${orderItemId}`)}
+            className="shrink-0 rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-500"
+          >
+            {config.cta} →
+          </button>
+        )}
+      </div>
     </div>
   )
 }
