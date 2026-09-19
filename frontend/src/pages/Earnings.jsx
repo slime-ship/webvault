@@ -37,11 +37,6 @@ function Earnings() {
     })}`
   }
 
-  const getTypeLabel = (type) => {
-    const labels = { purchase: 'Purchase', rental: 'Rental', installment: 'Installment' }
-    return labels[type] || type
-  }
-
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-950 text-white">
@@ -67,6 +62,8 @@ function Earnings() {
   }
 
   const hasBalance = Number(data.available_balance) > 0
+  const hasEscrow = Number(data.pending_escrow) > 0
+  const hasAwaiting = Number(data.awaiting_handover) > 0
 
   return (
     <div className="min-h-screen bg-slate-950 text-white">
@@ -111,12 +108,9 @@ function Earnings() {
             <p className="mt-3 text-3xl font-bold text-red-400">
               {formatMoney(data.total_commission)}
             </p>
-            <p className="mt-2 text-xs text-slate-500">
-              WebVault platform fee
-            </p>
+            <p className="mt-2 text-xs text-slate-500">WebVault platform fee</p>
           </div>
 
-          {/* Available Balance → clickable */}
           <Link
             to="/dashboard/payouts"
             className="group rounded-2xl border border-green-500/20 bg-green-500/5 p-6 transition hover:border-green-500/40 hover:bg-green-500/10"
@@ -131,12 +125,47 @@ function Earnings() {
           </Link>
         </div>
 
-        {/* ───────────────────────────────────────────── */}
-        {/* QUICK ACTIONS — Bank & Payout                    */}
-        {/* ───────────────────────────────────────────── */}
-        <div className="mt-6 flex flex-wrap gap-3">
+        {/* ─── ESCROW SUMMARY ─── */}
+        {(hasEscrow || hasAwaiting) && (
+          <div className="mt-6 grid gap-4 sm:grid-cols-2">
+            {hasAwaiting && (
+              <div className="rounded-2xl border border-slate-700 bg-slate-900/50 p-5">
+                <div className="flex items-center gap-2">
+                  <span className="text-lg">⏳</span>
+                  <p className="text-sm font-medium text-slate-300">
+                    Awaiting Handover
+                  </p>
+                </div>
+                <p className="mt-2 text-xl font-bold text-slate-200">
+                  {formatMoney(data.awaiting_handover)}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {data.awaiting_handover_items.length} sale
+                  {data.awaiting_handover_items.length === 1 ? '' : 's'} · deliver to unlock
+                </p>
+              </div>
+            )}
+            {hasEscrow && (
+              <div className="rounded-2xl border border-yellow-500/30 bg-yellow-500/5 p-5">
+                <div className="flex items-center gap-2">
+                  <span className="text-lg">🔒</span>
+                  <p className="text-sm font-medium text-yellow-300">
+                    In Escrow
+                  </p>
+                </div>
+                <p className="mt-2 text-xl font-bold text-yellow-400">
+                  {formatMoney(data.pending_escrow)}
+                </p>
+                <p className="mt-1 text-xs text-yellow-400/70">
+                  Released {data.escrow_days} days after buyer confirmation
+                </p>
+              </div>
+            )}
+          </div>
+        )}
 
-          {/* Bank account link */}
+        {/* ─── QUICK ACTIONS ─── */}
+        <div className="mt-6 flex flex-wrap gap-3">
           <Link
             to="/dashboard/bank-account"
             className={`inline-flex items-center gap-2 rounded-lg border px-5 py-3 text-sm font-semibold transition ${
@@ -148,7 +177,6 @@ function Earnings() {
             🏦 {bankAccount ? 'Manage Bank Account' : 'Add Bank Account'}
           </Link>
 
-          {/* Request payout (only when balance > 0 and bank set) */}
           {hasBalance && bankAccount && (
             <Link
               to="/dashboard/payouts"
@@ -158,7 +186,6 @@ function Earnings() {
             </Link>
           )}
 
-          {/* Payout history */}
           <Link
             to="/dashboard/payouts"
             className="inline-flex items-center gap-2 rounded-lg border border-slate-700 px-5 py-3 text-sm font-semibold text-slate-300 transition hover:border-indigo-500 hover:text-white"
@@ -167,7 +194,7 @@ function Earnings() {
           </Link>
         </div>
 
-        {/* Warning banner if no bank account */}
+        {/* Warning: no bank */}
         {!bankAccount && (
           <div className="mt-4 rounded-xl border border-yellow-500/20 bg-yellow-500/5 px-5 py-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -189,8 +216,121 @@ function Earnings() {
           </div>
         )}
 
+        {/* ─── ESCROW BREAKDOWN ─── */}
+        {data.escrow_items?.length > 0 && (
+          <div className="mt-10">
+            <h2 className="flex items-center gap-2 text-xl font-semibold">
+              <span>🔒</span>
+              Escrow
+              <span className="rounded-full bg-yellow-500/10 px-3 py-1 text-xs font-medium text-yellow-400">
+                Unlocks in 7 days
+              </span>
+            </h2>
+            <p className="mt-2 text-sm text-slate-400">
+              These sales are protected until the buyer has 7 days to confirm everything is working. They'll be released automatically.
+            </p>
+
+            <div className="mt-4 space-y-3">
+              {data.escrow_items.map((item) => (
+                <div
+                  key={item.order_item_id}
+                  className="flex flex-col gap-3 rounded-2xl border border-yellow-500/20 bg-yellow-500/5 p-5 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <Link
+                        to={`/orders/${item.order_id}/handover`}
+                        className="truncate font-semibold text-white hover:text-indigo-400"
+                      >
+                        {item.website_name}
+                      </Link>
+                      <span className="shrink-0 rounded-full bg-yellow-500/10 px-2 py-0.5 text-xs text-yellow-400">
+                        {item.days_remaining} {item.days_remaining === 1 ? 'day' : 'days'} left
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Order #{item.order_id} · Confirmed{' '}
+                      {new Date(item.confirmed_at).toLocaleDateString()}
+                    </p>
+                    <p className="mt-1 text-xs text-yellow-400/70">
+                      Releases on{' '}
+                      {new Date(item.release_date).toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                      })}
+                    </p>
+                  </div>
+                  <div className="text-left sm:text-right">
+                    <p className="text-xs text-slate-500">Net earning</p>
+                    <p className="text-lg font-bold text-yellow-400">
+                      + {formatMoney(item.net)}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ─── AWAITING HANDOVER ─── */}
+        {data.awaiting_handover_items?.length > 0 && (
+          <div className="mt-10">
+            <h2 className="flex items-center gap-2 text-xl font-semibold">
+              <span>📤</span>
+              Awaiting Your Handover
+            </h2>
+            <p className="mt-2 text-sm text-slate-400">
+              Deliver these to start the escrow timer. Once the buyer confirms,
+              funds unlock in 7 days.
+            </p>
+
+            <div className="mt-4 space-y-3">
+              {data.awaiting_handover_items.map((item) => (
+                <div
+                  key={item.order_item_id}
+                  className="flex flex-col gap-3 rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0 flex-1">
+                    <Link
+                      to={`/handover/${item.order_item_id}`}
+                      className="truncate font-semibold text-white hover:text-indigo-400"
+                    >
+                      {item.website_name}
+                    </Link>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Order #{item.order_id} ·{' '}
+                      {item.handover_status === 'not_started'
+                        ? 'Not started'
+                        : item.handover_status === 'pending'
+                        ? 'Not started'
+                        : item.handover_status === 'disputed'
+                        ? 'Disputed'
+                        : item.handover_status}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <div className="text-left sm:text-right">
+                      <p className="text-xs text-slate-500">Net earning</p>
+                      <p className="text-lg font-bold text-slate-400">
+                        {formatMoney(item.net)}
+                      </p>
+                    </div>
+                    <Link
+                      to={`/handover/${item.order_item_id}`}
+                      className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-500"
+                    >
+                      Prepare →
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Payout Summary */}
-        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        <div className="mt-10 grid gap-4 sm:grid-cols-2">
           <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
             <p className="text-sm text-slate-400">Pending Payouts</p>
             <p className="mt-3 text-2xl font-bold text-yellow-400">
@@ -205,15 +345,12 @@ function Earnings() {
           </div>
         </div>
 
-        {/* By Listing Breakdown */}
+        {/* By Listing */}
         <div className="mt-10">
           <h2 className="text-xl font-semibold">Earnings by Listing</h2>
-
           {data.by_listing.length === 0 ? (
             <div className="mt-4 rounded-2xl border border-dashed border-slate-700 bg-slate-900/50 p-12 text-center">
-              <p className="text-slate-400">
-                No sales yet. Once you make a sale, your earnings will appear here.
-              </p>
+              <p className="text-slate-400">No sales yet.</p>
             </div>
           ) : (
             <div className="mt-4 overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900">
@@ -231,10 +368,7 @@ function Earnings() {
                   {data.by_listing.map((item) => (
                     <tr key={item.website_id} className="border-b border-slate-800 hover:bg-slate-950/50">
                       <td className="px-6 py-4">
-                        <Link
-                          to={`/website/${item.website_id}`}
-                          className="font-medium text-white hover:text-indigo-400"
-                        >
+                        <Link to={`/website/${item.website_id}`} className="font-medium text-white hover:text-indigo-400">
                           {item.website_name}
                         </Link>
                       </td>
@@ -253,7 +387,6 @@ function Earnings() {
         {/* Recent Transactions */}
         <div className="mt-10">
           <h2 className="text-xl font-semibold">Recent Transactions</h2>
-
           {data.recent_transactions.length === 0 ? (
             <div className="mt-4 rounded-2xl border border-dashed border-slate-700 bg-slate-900/50 p-12 text-center">
               <p className="text-slate-400">No transactions yet.</p>
@@ -261,20 +394,14 @@ function Earnings() {
           ) : (
             <div className="mt-4 space-y-3">
               {data.recent_transactions.map((t, i) => (
-                <div
-                  key={i}
-                  className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:flex-row sm:items-center"
-                >
+                <div key={i} className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:flex-row sm:items-center">
                   <div>
                     <div className="flex items-center gap-3">
-                      <Link
-                        to={`/orders/${t.order_id}`}
-                        className="font-semibold text-white hover:text-indigo-400"
-                      >
+                      <Link to={`/orders/${t.order_id}`} className="font-semibold text-white hover:text-indigo-400">
                         Order #{t.order_id}
                       </Link>
-                      <span className="rounded-full bg-indigo-500/10 px-3 py-1 text-xs font-medium text-indigo-400">
-                        {getTypeLabel(t.type)}
+                      <span className="rounded-full bg-indigo-500/10 px-3 py-1 text-xs font-medium text-indigo-400 capitalize">
+                        {t.type}
                       </span>
                     </div>
                     <p className="mt-1 text-sm text-slate-400">
