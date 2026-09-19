@@ -39,6 +39,8 @@ import AdminUsers from './pages/admin/AdminUsers'
 import AdminListings from './pages/admin/AdminListings'
 import AdminOrders from './pages/admin/AdminOrders'
 import AdminAuditLogs from './pages/admin/AdminAuditLogs'
+import AdminDisputes from './pages/admin/AdminDisputes'
+import AdminDisputeDetail from './pages/admin/AdminDisputeDetail'
 
 import SellerProfile from './pages/SellerProfile'
 import HowItWorks from './pages/HowItWorks'
@@ -91,6 +93,8 @@ function App() {
           <Route element={<AdminRoute />}>
             <Route path="/admin" element={<AdminLayout />}>
               <Route index element={<AdminDashboard />} />
+              <Route path="disputes" element={<AdminDisputes />} />
+              <Route path="disputes/:handoverId" element={<AdminDisputeDetail />} />
               <Route path="payouts" element={<AdminPayouts />} />
               <Route path="users" element={<AdminUsers />} />
               <Route path="listings" element={<AdminListings />} />
