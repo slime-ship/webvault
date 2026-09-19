@@ -1892,3 +1892,338 @@ class AdminOrderListView(APIView):
             for o in qs[:200]
         ]
         return Response(data)
+
+
+# ═════════════════════════════════════════════
+# ADMIN — DISPUTES
+# ═════════════════════════════════════════════
+
+class AdminDisputeListView(APIView):
+    """
+    Lists handovers in the 'disputed' state, plus recently resolved ones.
+    Sorted by dispute age (oldest first) for urgency.
+    """
+    permission_classes = [IsAdminUser]
+
+    def get(self, request):
+        # Active disputes (need action)
+        disputed = Handover.objects.filter(
+            status='disputed'
+        ).select_related(
+            'order_item__order__buyer',
+            'order_item__website__owner',
+            'order_item__website',
+        ).order_by('dispute_raised_at')
+
+        # Recently resolved (for reference)
+        recently_resolved = Handover.objects.filter(
+            status__in=['completed', 'cancelled'],
+            resolution__in=['release', 'refund', 'split'],
+            resolved_at__isnull=False,
+        ).select_related(
+            'order_item__order__buyer',
+            'order_item__website__owner',
+            'resolved_by',
+        ).order_by('-resolved_at')[:20]
+
+        return Response({
+            'active': HandoverAdminSerializer(disputed, many=True).data,
+            'recently_resolved': HandoverAdminSerializer(recently_resolved, many=True).data,
+            'active_count': disputed.count(),
+        })
+
+
+class AdminDisputeDetailView(APIView):
+    """
+    Full detail of a single disputed handover.
+    """
+    permission_classes = [IsAdminUser]
+
+    def get(self, request, handover_id):
+        try:
+            handover = Handover.objects.select_related(
+                'order_item__order__buyer',
+                'order_item__website__owner',
+                'order_item__website',
+                'resolved_by',
+            ).get(id=handover_id)
+        except Handover.DoesNotExist:
+            return Response(
+                {'error': 'Handover not found.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        return Response(HandoverAdminSerializer(handover).data)
+
+
+class AdminDisputeResolveView(APIView):
+    """
+    Admin resolves a dispute.
+
+    Two outcomes:
+    - 'release' → buyer's dispute rejected, funds released to seller
+      (handover becomes completed, escrow clock starts from now)
+    - 'refund'  → buyer refunded via Paystack, handover cancelled,
+      order item marked refunded, seller notified
+
+    Both outcomes notify buyer + seller with the admin's decision text.
+    """
+    permission_classes = [IsAdminUser]
+
+    def post(self, request, handover_id):
+        try:
+            handover = Handover.objects.select_related(
+                'order_item__order__buyer',
+                'order_item__website__owner',
+                'order_item__website',
+                'order_item__order',
+            ).get(id=handover_id)
+        except Handover.DoesNotExist:
+            return Response(
+                {'error': 'Handover not found.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if handover.status != 'disputed':
+            return Response(
+                {'error': f'Handover is not disputed (status: {handover.status}).'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        serializer = DisputeResolveSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        resolution = serializer.validated_data['resolution']
+        admin_decision = serializer.validated_data['admin_decision'].strip()
+        resolution_notes = serializer.validated_data.get('resolution_notes', '').strip()
+
+        now = timezone.now()
+        item = handover.order_item
+        order = item.order
+        buyer = order.buyer
+        seller = item.website.owner
+
+        # ═══════════════════════════════════════
+        # RELEASE TO SELLER
+        # ═══════════════════════════════════════
+        if resolution == 'release':
+            with transaction.atomic():
+                # Handover becomes completed — escrow clock starts NOW
+                handover.status = 'completed'
+                handover.buyer_confirmed_at = now  # start escrow countdown
+                handover.resolved_by = request.user
+                handover.resolved_at = now
+                handover.resolution = 'release'
+                handover.resolution_notes = resolution_notes
+                handover.admin_decision = admin_decision
+                handover.save()
+
+                # Check if the whole order can be completed
+                all_done = all(
+                    hasattr(i, 'handover') and i.handover.status == 'completed'
+                    for i in order.items.all()
+                )
+                if all_done:
+                    order.status = 'completed'
+                    order.completed_at = now
+                    order.save(update_fields=['status', 'completed_at'])
+
+                # Notify buyer
+                Notification.objects.create(
+                    recipient=buyer,
+                    message=(
+                        f"⚖️ Dispute resolved — {item.website.name}. "
+                        f"Decision: Released to seller. {admin_decision[:200]}"
+                    ),
+                    link=f"/orders/{order.id}/handover",
+                )
+
+                # Notify seller
+                Notification.objects.create(
+                    recipient=seller,
+                    message=(
+                        f"⚖️ Dispute resolved in your favor for "
+                        f"'{item.website.name}'. {admin_decision[:200]} "
+                        f"Earnings will be available in 7 days."
+                    ),
+                    link=f"/orders/{order.id}/handover",
+                )
+
+                log_action(
+                    request=request,
+                    action='update',
+                    obj=handover,
+                    object_type='Handover',
+                    description=(
+                        f"Admin resolved dispute: released to seller "
+                        f"({item.website.name})"
+                    ),
+                    metadata={
+                        'order_id': order.id,
+                        'handover_id': handover.id,
+                        'resolution': 'release',
+                        'admin_decision': admin_decision[:500],
+                    },
+                )
+
+            return Response({
+                'message': 'Dispute resolved — funds released to seller.',
+                'handover': HandoverAdminSerializer(handover).data,
+            })
+
+        # ═══════════════════════════════════════
+        # REFUND BUYER
+        # ═══════════════════════════════════════
+        if resolution == 'refund':
+            # ─── Find original payment ───
+            try:
+                payment = Payment.objects.get(
+                    order=order,
+                    status='success',
+                )
+            except Payment.DoesNotExist:
+                return Response(
+                    {'error': 'No successful payment found for this order — cannot refund.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # ─── Call Paystack refund API ───
+            refund_result = self._initiate_paystack_refund(
+                payment=payment,
+                amount_naira=float(payment.amount),
+                reason=f"Dispute resolution — Order #{order.id}",
+            )
+
+            if not refund_result.get('success'):
+                return Response(
+                    {
+                        'error': (
+                            f"Paystack refund failed: "
+                            f"{refund_result.get('error', 'Unknown error')}"
+                        )
+                    },
+                    status=status.HTTP_502_BAD_GATEWAY,
+                )
+
+            with transaction.atomic():
+                # Handover → cancelled (this dispute ended in a refund)
+                handover.status = 'cancelled'
+                handover.resolved_by = request.user
+                handover.resolved_at = now
+                handover.resolution = 'refund'
+                handover.resolution_notes = resolution_notes
+                handover.admin_decision = admin_decision
+                handover.refund_amount = item.price
+                handover.save()
+
+                # Mark payment as refunded
+                payment.status = 'refunded'
+                payment.save(update_fields=['status'])
+
+                # Mark order as refunded
+                order.status = 'refunded'
+                order.save(update_fields=['status'])
+
+                # Free up the website back to marketplace
+                website = item.website
+                if item.type == 'purchase':
+                    website.status = 'available'
+                    website.is_available = True
+                elif item.type == 'rental':
+                    website.status = 'available'
+                elif item.type == 'installment':
+                    website.status = 'available'
+                website.save()
+
+                # Notify buyer
+                Notification.objects.create(
+                    recipient=buyer,
+                    message=(
+                        f"💸 Refund processed for '{item.website.name}'. "
+                        f"₦{int(payment.amount):,} will be returned to your "
+                        f"original payment method within 5–10 business days. "
+                        f"{admin_decision[:200]}"
+                    ),
+                    link=f"/orders/{order.id}",
+                )
+
+                # Notify seller
+                Notification.objects.create(
+                    recipient=seller,
+                    message=(
+                        f"⚖️ Dispute resolved — buyer refunded for "
+                        f"'{item.website.name}'. {admin_decision[:200]}"
+                    ),
+                    link=f"/orders/{order.id}/handover",
+                )
+
+                log_action(
+                    request=request,
+                    action='update',
+                    obj=handover,
+                    object_type='Handover',
+                    description=(
+                        f"Admin resolved dispute: refunded buyer "
+                        f"({item.website.name})"
+                    ),
+                    metadata={
+                        'order_id': order.id,
+                        'handover_id': handover.id,
+                        'resolution': 'refund',
+                        'refund_amount': float(item.price),
+                        'paystack_refund_ref': refund_result.get('refund_reference'),
+                        'admin_decision': admin_decision[:500],
+                    },
+                )
+
+            return Response({
+                'message': 'Dispute resolved — buyer refunded.',
+                'handover': HandoverAdminSerializer(handover).data,
+                'refund_reference': refund_result.get('refund_reference'),
+            })
+
+        return Response(
+            {'error': f'Unknown resolution: {resolution}'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    # ─────────────────────────────────────────────
+    # PAYSTACK REFUND HELPER
+    # ─────────────────────────────────────────────
+    def _initiate_paystack_refund(self, payment, amount_naira, reason=''):
+        """
+        Call Paystack refund API.
+        Returns {'success': True, 'refund_reference': ...} or {'success': False, 'error': ...}
+        """
+        try:
+            response = requests.post(
+                'https://api.paystack.co/refund',
+                json={
+                    'transaction': payment.reference,
+                    'amount': int(round(amount_naira * 100)),  # kobo
+                    'reason': reason[:100],
+                    'merchant_note': reason[:100],
+                    'customer_note': 'Dispute resolution refund from WebVault.',
+                },
+                headers={
+                    'Authorization': f'Bearer {settings.PAYSTACK_PRIVATE_KEY}',
+                    'Content-Type': 'application/json',
+                },
+                timeout=30,
+            )
+            data = response.json()
+
+            if data.get('status'):
+                return {
+                    'success': True,
+                    'refund_reference': data['data'].get('id'),
+                    'refund_status': data['data'].get('status'),
+                }
+
+            return {
+                'success': False,
+                'error': data.get('message', 'Refund rejected by Paystack.'),
+            }
+
+        except requests.RequestException as e:
+            return {'success': False, 'error': str(e)}
