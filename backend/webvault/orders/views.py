@@ -1112,13 +1112,27 @@ class SellerBankAccountView(APIView):
 # ═════════════════════════════════════════════
 # 8. SELLER PAYOUT REQUEST
 # ═════════════════════════════════════════════
-
 class SellerPayoutRequestView(APIView):
+    """
+    Seller requests a payout of their available (released-from-escrow) balance.
+
+    Rules enforced:
+    - Seller must have a verified bank account
+    - No payout already in flight (pending/approved/processing)
+    - Amount must be > 0
+    - Amount must not exceed (released earnings − already paid − already requested)
+    - Earnings are released 7 days after buyer confirms handover
+    """
     permission_classes = [IsAuthenticated]
+
+    ESCROW_DAYS = 7
 
     def post(self, request):
         user = request.user
 
+        # ─────────────────────────────────────────────
+        # 1. VERIFY BANK ACCOUNT
+        # ─────────────────────────────────────────────
         try:
             bank = BankAccount.objects.get(seller=user, is_verified=True)
         except BankAccount.DoesNotExist:
@@ -1127,10 +1141,16 @@ class SellerPayoutRequestView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        # ─────────────────────────────────────────────
+        # 2. VALIDATE AMOUNT
+        # ─────────────────────────────────────────────
         try:
             amount = Decimal(str(request.data.get('amount', 0)))
         except (ValueError, TypeError):
-            return Response({'error': 'Invalid amount.'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {'error': 'Invalid amount.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         if amount <= 0:
             return Response(
@@ -1138,42 +1158,71 @@ class SellerPayoutRequestView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        # ─────────────────────────────────────────────
+        # 3. BLOCK IF A PAYOUT IS ALREADY IN FLIGHT
+        # ─────────────────────────────────────────────
         existing = Payout.objects.filter(
             seller=user,
             status__in=['pending', 'approved', 'processing'],
         ).exists()
+
         if existing:
             return Response(
                 {'error': 'You already have a payout in progress.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # Compute available balance (respecting escrow)
+        # ─────────────────────────────────────────────
+        # 4. COMPUTE AVAILABLE BALANCE (respecting escrow)
+        # ─────────────────────────────────────────────
         commission_rate = Decimal(str(settings.PLATFORM_COMMISSION_RATE))
-        ESCROW_DAYS = 7
-        escrow_cutoff = timezone.now() - timedelta(days=ESCROW_DAYS)
+        now = timezone.now()
+        escrow_cutoff = now - timedelta(days=self.ESCROW_DAYS)
 
-        escrowed_items = OrderItem.objects.filter(
+        # Only items whose handover is COMPLETED and released from escrow
+        released_items = OrderItem.objects.filter(
             website__owner=user,
             order__status__in=['paid', 'completed'],
             handover__status='completed',
             handover__buyer_confirmed_at__lte=escrow_cutoff,
-        )
-        escrowed_gross = sum(Decimal(str(i.price)) for i in escrowed_items)
-        escrowed_net = escrowed_gross * (1 - commission_rate)
+        ).select_related('order', 'website')
 
-        paid_payouts = Payout.objects.filter(
-            seller=user, status='paid'
+        released_gross = sum(
+            (Decimal(str(i.price)) for i in released_items),
+            Decimal('0.00'),
+        )
+        released_net = (released_gross * (1 - commission_rate)).quantize(Decimal('0.01'))
+
+        # Money already committed = paid + in-flight payouts
+        committed = Payout.objects.filter(
+            seller=user,
+            status__in=['paid', 'pending', 'approved', 'processing'],
         ).aggregate(t=Sum('amount'))['t'] or Decimal('0.00')
 
-        available = escrowed_net - paid_payouts
+        available = (released_net - committed).quantize(Decimal('0.01'))
+        if available < 0:
+            available = Decimal('0.00')
 
+        # ─────────────────────────────────────────────
+        # 5. REJECT IF AMOUNT EXCEEDS AVAILABLE
+        # ─────────────────────────────────────────────
         if amount > available:
             return Response(
-                {'error': f'Amount exceeds available balance (${available:.2f}).'},
+                {
+                    'error': (
+                        f'Amount exceeds available balance '
+                        f'(${available:.2f}). Earnings are held for '
+                        f'{self.ESCROW_DAYS} days after the buyer confirms '
+                        f'handover before becoming withdrawable.'
+                    ),
+                    'available': float(available),
+                },
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        # ─────────────────────────────────────────────
+        # 6. CREATE PAYOUT RECORD
+        # ─────────────────────────────────────────────
         reference = f"PAY-{user.id}-{uuid.uuid4().hex[:10]}"
 
         payout = Payout.objects.create(
@@ -1190,6 +1239,9 @@ class SellerPayoutRequestView(APIView):
             },
         )
 
+        # ─────────────────────────────────────────────
+        # 7. NOTIFY ADMINS
+        # ─────────────────────────────────────────────
         for admin_user in User.objects.filter(is_staff=True, is_active=True):
             Notification.objects.create(
                 recipient=admin_user,
@@ -1197,21 +1249,44 @@ class SellerPayoutRequestView(APIView):
                 link="/admin/payouts",
             )
 
+        # ─────────────────────────────────────────────
+        # 8. NOTIFY SELLER (confirmation)
+        # ─────────────────────────────────────────────
+        Notification.objects.create(
+            recipient=user,
+            message=(
+                f"✅ Your payout request for ${amount} has been submitted. "
+                f"We'll notify you once it's approved and processed."
+            ),
+            link="/dashboard/payouts",
+        )
+
+        # ─────────────────────────────────────────────
+        # 9. AUDIT LOG
+        # ─────────────────────────────────────────────
         log_action(
             request=request,
             action='create',
             obj=payout,
             object_type='Payout',
             description=f"Payout requested: ${amount}",
-            metadata={'amount': float(amount), 'reference': reference},
+            metadata={
+                'amount': float(amount),
+                'reference': reference,
+                'available_at_request': float(available),
+                'released_net': float(released_net),
+                'committed_before_request': float(committed),
+            },
         )
 
+        # ─────────────────────────────────────────────
+        # 10. RESPONSE
+        # ─────────────────────────────────────────────
         return Response({
             'message': 'Payout request submitted for review.',
             'payout': PayoutSerializer(payout).data,
+            'remaining_available': float(available - amount),
         })
-
-
 # ═════════════════════════════════════════════
 # 9. ADMIN PAYOUTS
 # ═════════════════════════════════════════════
