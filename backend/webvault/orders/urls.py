@@ -45,7 +45,22 @@ urlpatterns = [
     path('paystack-webhook/', paystack_webhook, name='paystack-webhook'),
     path('exchange-rate/', exchange_rate_view, name='exchange-rate'),
     path('admin/overview/', AdminOverviewView.as_view(), name='admin-overview'),
-    path('admin/orders/', AdminOrderListView.as_view(), name='admin-orders'),
+    path('admin/orders/', AdminOrderListView.as_view(), name='admin-orders'), 
+    path(
+        'admin/disputes/',
+        AdminDisputeListView.as_view(),
+        name='admin-disputes',
+    ),
+    path(
+        'admin/disputes/<int:handover_id>/',
+        AdminDisputeDetailView.as_view(),
+        name='admin-dispute-detail',
+    ),
+    path(
+        'admin/disputes/<int:handover_id>/resolve/',
+        AdminDisputeResolveView.as_view(),
+        name='admin-dispute-resolve',
+    ),
     path('seller/notifications/', SellerNotificationListView.as_view(), name='seller-notifications'),
     path('seller/earnings/', SellerEarningsView.as_view(), name='seller-earnings'),
     path('seller/payouts/', SellerPayoutListView.as_view(), name='seller-payouts'),
