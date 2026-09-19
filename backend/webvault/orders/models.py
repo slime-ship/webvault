@@ -245,7 +245,38 @@ class Handover(models.Model):
     # ─── Timeline ───
     seller_prepared_at = models.DateTimeField(null=True, blank=True)
     buyer_confirmed_at = models.DateTimeField(null=True, blank=True)
+    # ─── Admin resolution ───
+    RESOLUTION_CHOICES = [
+        ('release', 'Released to Seller'),
+        ('refund', 'Refunded to Buyer'),
+        ('split', 'Partial Refund + Release'),
+    ]
 
+    resolved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='resolved_handovers',
+    )
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    resolution = models.CharField(
+        max_length=20,
+        choices=RESOLUTION_CHOICES,
+        blank=True,
+    )
+    resolution_notes = models.TextField(blank=True)
+    refund_amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        help_text='Amount refunded to buyer (for split resolutions).',
+    )
+    admin_decision = models.TextField(
+        blank=True,
+        help_text='Explanation sent to both buyer and seller.',
+    )
     # ─── Dispute ───
     dispute_reason = models.TextField(blank=True)
     dispute_raised_at = models.DateTimeField(null=True, blank=True)
