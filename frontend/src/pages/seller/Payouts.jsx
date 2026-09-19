@@ -7,6 +7,9 @@ import { getMyPayouts, requestPayout } from '../../services/payoutService'
 function Payouts() {
   const [payouts, setPayouts] = useState([])
   const [balance, setBalance] = useState(0)
+  const [escrow, setEscrow] = useState(0)
+  const [awaitingHandover, setAwaitingHandover] = useState(0)
+  const [escrowDays, setEscrowDays] = useState(7)
   const [hasBank, setHasBank] = useState(false)
   const [loading, setLoading] = useState(true)
   const [requesting, setRequesting] = useState(false)
@@ -24,6 +27,9 @@ function Payouts() {
       ])
       setPayouts(payoutsData)
       setBalance(earningsRes.data.available_balance)
+      setEscrow(earningsRes.data.pending_escrow)
+      setAwaitingHandover(earningsRes.data.awaiting_handover)
+      setEscrowDays(earningsRes.data.escrow_days)
       setHasBank(!!bankRes.data.bank_account)
     } catch (err) {
       console.error(err)
@@ -33,7 +39,9 @@ function Payouts() {
     }
   }
 
-  useEffect(() => { load() }, [])
+  useEffect(() => {
+    load()
+  }, [])
 
   const handleRequest = async () => {
     setError('')
@@ -41,7 +49,7 @@ function Payouts() {
     setRequesting(true)
     try {
       await requestPayout(amount)
-      setSuccess('Payout request submitted! We\'ll review it shortly.')
+      setSuccess("Payout request submitted! We'll review it shortly.")
       setShowForm(false)
       setAmount('')
       load()
@@ -52,20 +60,21 @@ function Payouts() {
     }
   }
 
-  const statusColor = (s) => ({
-    pending: 'text-yellow-400 bg-yellow-500/10',
-    approved: 'text-blue-400 bg-blue-500/10',
-    processing: 'text-blue-400 bg-blue-500/10',
-    paid: 'text-green-400 bg-green-500/10',
-    failed: 'text-red-400 bg-red-500/10',
-    rejected: 'text-red-400 bg-red-500/10',
-  }[s] || 'text-slate-400 bg-slate-500/10')
+  const statusColor = (s) =>
+    ({
+      pending: 'text-yellow-400 bg-yellow-500/10',
+      approved: 'text-blue-400 bg-blue-500/10',
+      processing: 'text-blue-400 bg-blue-500/10',
+      paid: 'text-green-400 bg-green-500/10',
+      failed: 'text-red-400 bg-red-500/10',
+      rejected: 'text-red-400 bg-red-500/10',
+    }[s] || 'text-slate-400 bg-slate-500/10')
 
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-950 text-white">
         <Navbar />
-        <p className="text-center py-20 text-slate-400">Loading...</p>
+        <p className="py-20 text-center text-slate-400">Loading...</p>
       </div>
     )
   }
@@ -79,7 +88,10 @@ function Payouts() {
       <Navbar />
 
       <div className="mx-auto max-w-4xl px-6 py-10">
-        <Link to="/dashboard/earnings" className="text-sm text-indigo-400 hover:text-indigo-300">
+        <Link
+          to="/dashboard/earnings"
+          className="text-sm text-indigo-400 hover:text-indigo-300"
+        >
           ← Back to Earnings
         </Link>
 
@@ -111,20 +123,29 @@ function Payouts() {
           </div>
         )}
 
-        {/* Balance card */}
+        {/* ─── Balance card ─── */}
         <div className="mt-8 rounded-2xl border border-green-500/20 bg-green-500/5 p-6">
           <p className="text-sm text-slate-400">Available Balance</p>
           <p className="mt-3 text-4xl font-bold text-green-400">
             ${Number(balance).toLocaleString(undefined, { minimumFractionDigits: 2 })}
           </p>
 
-          {hasBank && !pendingPayout && (
+          {hasBank && !pendingPayout && balance > 0 && (
             <button
               onClick={() => setShowForm(!showForm)}
               className="mt-6 rounded-lg bg-green-600 px-5 py-3 font-semibold text-white transition hover:bg-green-500"
             >
               {showForm ? 'Cancel' : 'Request Payout'}
             </button>
+          )}
+
+          {hasBank && !pendingPayout && balance <= 0 && (
+            <div className="mt-6 rounded-lg border border-slate-700 bg-slate-950 px-4 py-3">
+              <p className="text-sm text-slate-400">
+                No funds available yet. Complete sales and wait for the
+                escrow period to finish.
+              </p>
+            </div>
           )}
 
           {pendingPayout && (
@@ -158,7 +179,55 @@ function Payouts() {
           )}
         </div>
 
-        {/* Payout history */}
+        {/* ─── LOCKED FUNDS ─── */}
+        {(escrow > 0 || awaitingHandover > 0) && (
+          <div className="mt-6 space-y-3">
+            {awaitingHandover > 0 && (
+              <div className="rounded-2xl border border-slate-700 bg-slate-900/50 p-5">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <p className="text-sm font-medium text-slate-300">
+                      ⏳ Awaiting Handover — ${awaitingHandover.toFixed(2)}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Deliver these purchases to start the escrow timer.
+                    </p>
+                  </div>
+                  <Link
+                    to="/dashboard/earnings"
+                    className="shrink-0 text-xs font-medium text-indigo-400 hover:text-indigo-300"
+                  >
+                    View →
+                  </Link>
+                </div>
+              </div>
+            )}
+
+            {escrow > 0 && (
+              <div className="rounded-2xl border border-yellow-500/20 bg-yellow-500/5 p-5">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <p className="text-sm font-medium text-yellow-300">
+                      🔒 In Escrow — ${escrow.toFixed(2)}
+                    </p>
+                    <p className="mt-1 text-xs text-yellow-400/70">
+                      Protected for {escrowDays} days after buyer confirmation.
+                      Releases automatically.
+                    </p>
+                  </div>
+                  <Link
+                    to="/dashboard/earnings"
+                    className="shrink-0 text-xs font-medium text-indigo-400 hover:text-indigo-300"
+                  >
+                    View →
+                  </Link>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ─── Payout history ─── */}
         <h2 className="mt-10 text-xl font-semibold">History</h2>
         {payouts.length === 0 ? (
           <div className="mt-4 rounded-2xl border border-dashed border-slate-700 bg-slate-900/50 p-12 text-center">
