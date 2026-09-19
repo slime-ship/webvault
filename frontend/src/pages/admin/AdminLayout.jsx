@@ -7,14 +7,15 @@ function AdminLayout() {
   const { logout } = useAuth()
 
   const navItems = [
-    { path: '/admin', label: 'Overview' },
-    { path: '/admin/users', label: 'Users' },
-    { path: '/admin/listings', label: 'Listings' },
-    { path: '/admin/orders', label: 'Orders' },
-    { path: '/admin/audit-logs', label: 'Audit Logs' },
-    { path: '/admin/payouts', label: 'Payouts' },
-  ]
-
+  { path: '/admin', label: 'Overview' },
+  { path: '/admin/users', label: 'Users' },
+  { path: '/admin/listings', label: 'Listings' },
+  { path: '/admin/orders', label: 'Orders' },
+  { path: '/admin/disputes', label: 'Disputes' },   // ← NEW
+  { path: '/admin/payouts', label: 'Payouts' },
+  { path: '/admin/audit-logs', label: 'Audit Logs' },
+]
+  
   return (
     <div className="min-h-screen bg-slate-950 text-white">
       <Navbar />
