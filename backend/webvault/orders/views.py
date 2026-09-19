@@ -2,7 +2,7 @@
 Orders app views.
 
 Sections:
-    1. Imports & setup
+    1. Import & setup
     2. Order creation & retrieval
     3. Buyer dashboard endpoints
     4. Seller earnings & payouts
@@ -336,19 +336,99 @@ class SellerEarningsView(APIView):
     def get(self, request):
         user = request.user
         commission_rate = Decimal(str(settings.PLATFORM_COMMISSION_RATE))
+        now = timezone.now()
+        escrow_cutoff = now - timedelta(days=self.ESCROW_DAYS)
 
         # All paid orders where this user is the seller
         paid_items = OrderItem.objects.filter(
             website__owner=user,
             order__status__in=['paid', 'completed'],
-        ).select_related('order', 'website')
+        ).select_related('order', 'website', 'handover')
 
-        # ─── Aggregates ───
+        # ─────────────────────────────────────────────
+        # GROSS / COMMISSION / NET (overall)
+        # ─────────────────────────────────────────────
         total_gross = sum(Decimal(str(i.price)) for i in paid_items)
         total_commission = (total_gross * commission_rate).quantize(Decimal('0.01'))
         total_net = total_gross - total_commission
 
-        # ─── Payouts ───
+        # ─────────────────────────────────────────────
+        # AVAILABLE vs PENDING ESCROW
+        # ─────────────────────────────────────────────
+        available_gross = Decimal('0.00')
+        pending_escrow_gross = Decimal('0.00')
+        awaiting_handover_gross = Decimal('0.00')
+
+        escrow_items = []          # items currently in 7-day window
+        available_items = []       # items ready to withdraw
+        awaiting_handover = []     # handover not yet confirmed
+
+        for item in paid_items:
+            item_gross = Decimal(str(item.price))
+            item_commission = (item_gross * commission_rate).quantize(Decimal('0.01'))
+            item_net = item_gross - item_commission
+
+            # Get handover (may not exist)
+            handover = getattr(item, 'handover', None)
+
+            if not handover or handover.status != 'completed':
+                # Handover pending or disputed — not yet eligible for escrow clock
+                awaiting_handover_gross += item_gross
+                awaiting_handover.append({
+                    'order_item_id': item.id,
+                    'order_id': item.order.id,
+                    'website_id': item.website.id,
+                    'website_name': item.website.name,
+                    'gross': float(item_gross),
+                    'net': float(item_net),
+                    'currency': item.order.currency,
+                    'handover_status': handover.status if handover else 'not_started',
+                })
+                continue
+
+            # Handover is completed
+            confirmed_at = handover.buyer_confirmed_at
+            release_at = confirmed_at + timedelta(days=self.ESCROW_DAYS)
+
+            if confirmed_at <= escrow_cutoff:
+                # Escrow window passed — available
+                available_gross += item_gross
+                available_items.append({
+                    'order_item_id': item.id,
+                    'order_id': item.order.id,
+                    'website_id': item.website.id,
+                    'website_name': item.website.name,
+                    'gross': float(item_gross),
+                    'net': float(item_net),
+                    'currency': item.order.currency,
+                    'confirmed_at': confirmed_at,
+                    'released_at': release_at,
+                })
+            else:
+                # Still in escrow window
+                days_remaining = max(0, (release_at - now).days)
+                pending_escrow_gross += item_gross
+                escrow_items.append({
+                    'order_item_id': item.id,
+                    'order_id': item.order.id,
+                    'website_id': item.website.id,
+                    'website_name': item.website.name,
+                    'gross': float(item_gross),
+                    'net': float(item_net),
+                    'currency': item.order.currency,
+                    'confirmed_at': confirmed_at,
+                    'release_date': release_at,
+                    'days_remaining': days_remaining,
+                })
+
+        # Apply commission to totals
+        available_net = available_gross * (1 - commission_rate)
+        pending_escrow_net = pending_escrow_gross * (1 - commission_rate)
+        awaiting_handover_net = awaiting_handover_gross * (1 - commission_rate)
+
+        # ─────────────────────────────────────────────
+        # PAYOUTS
+        # ─────────────────────────────────────────────
         paid_payouts = Payout.objects.filter(
             seller=user, status='paid'
         ).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
@@ -357,33 +437,14 @@ class SellerEarningsView(APIView):
             seller=user, status__in=['pending', 'approved', 'processing']
         ).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
 
-        # ─── Escrow: 7-day hold after buyer confirms handover ───
-        escrow_cutoff = timezone.now() - timedelta(days=self.ESCROW_DAYS)
+        # Withdrawable = (available - already paid out) - already-requested payouts
+        available_balance = available_net - paid_payouts - pending_payouts
+        if available_balance < 0:
+            available_balance = Decimal('0.00')
 
-        escrowed_items = OrderItem.objects.filter(
-            website__owner=user,
-            order__status__in=['paid', 'completed'],
-            handover__status='completed',
-            handover__buyer_confirmed_at__lte=escrow_cutoff,
-        )
-        escrowed_gross = sum(Decimal(str(i.price)) for i in escrowed_items)
-        escrowed_net = escrowed_gross * (1 - commission_rate)
-
-        available_balance = escrowed_net - paid_payouts
-
-        # Also compute "pending escrow" (confirmed but still within 7-day window)
-        pending_escrow_items = OrderItem.objects.filter(
-            website__owner=user,
-            order__status__in=['paid', 'completed'],
-            handover__status='completed',
-            handover__buyer_confirmed_at__gt=escrow_cutoff,
-        )
-        pending_escrow_gross = sum(
-            Decimal(str(i.price)) for i in pending_escrow_items
-        )
-        pending_escrow_net = pending_escrow_gross * (1 - commission_rate)
-
-        # ─── By-listing breakdown ───
+        # ─────────────────────────────────────────────
+        # BY-LISTING BREAKDOWN (unchanged)
+        # ─────────────────────────────────────────────
         by_listing = {}
         for item in paid_items:
             key = item.website.id
@@ -412,10 +473,11 @@ class SellerEarningsView(APIView):
                 'net': float(net),
                 'currency': entry['currency'],
             })
-
         by_listing_list.sort(key=lambda x: x['net'], reverse=True)
 
-        # ─── Recent transactions ───
+        # ─────────────────────────────────────────────
+        # RECENT TRANSACTIONS
+        # ─────────────────────────────────────────────
         recent_transactions = []
         for item in paid_items.order_by('-order__created_at')[:20]:
             gross = Decimal(str(item.price))
@@ -434,22 +496,37 @@ class SellerEarningsView(APIView):
                 'paid_at': item.order.updated_at,
             })
 
+        # ─────────────────────────────────────────────
+        # RESPONSE
+        # ─────────────────────────────────────────────
         return Response({
+            # Totals
             'total_gross': float(total_gross),
             'total_commission': float(total_commission),
             'total_net': float(total_net),
+
+            # Payout state
             'available_balance': float(available_balance),
             'pending_escrow': float(pending_escrow_net),
-            'escrow_days': self.ESCROW_DAYS,
+            'awaiting_handover': float(awaiting_handover_net),
             'paid_payouts': float(paid_payouts),
             'pending_payouts': float(pending_payouts),
+
+            # Escrow config
+            'escrow_days': self.ESCROW_DAYS,
+
+            # Counts
             'total_sales': paid_items.count(),
             'commission_rate': float(commission_rate),
+
+            # Breakdowns
+            'escrow_items': escrow_items,              # NEW
+            'available_items': available_items,        # NEW
+            'awaiting_handover_items': awaiting_handover,  # NEW
             'by_listing': by_listing_list,
             'recent_transactions': recent_transactions,
         })
-
-
+    
 class SellerPayoutListView(generics.ListAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
