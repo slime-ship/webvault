@@ -53,12 +53,7 @@ from .models import (
     InstallmentPlan, InstallmentPayment,
     Notification, BankAccount, Handover,
 )
-from .serializers import (
-    OrderSerializer, OrderCreateSerializer, OrderItemSerializer,
-    PayoutSerializer, BankAccountSerializer,
-    NotificationSerializer,
-    HandoverSellerSerializer, HandoverBuyerViewSerializer,
-)
+from .serializers import *
 from .utils import (
     get_live_usd_to_ngn_rate,
     fetch_nigerian_banks,
