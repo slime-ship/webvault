@@ -244,38 +244,44 @@ class BuyerRentalsView(generics.ListAPIView):
             data.append({
                 'id': rental.id,
                 'website_name': website.name,
-                'website_id': website.id,
-                'start_date': rental.start_date,
-                'end_date': rental.end_date,
-                'duration_days': rental.duration_days,
-                'status': rental.status,
-                'price': rental.order_item.price,
-                'currency': rental.order_item.order.currency,
-            })
-        return Response(data)
-
-
-class BuyerInstallmentsView(generics.ListAPIView):
+                'websiteclass BuyerInstallmentsView(generics.ListAPIView):
+                
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request, *args, **kwargs):
         plans = InstallmentPlan.objects.filter(
             order_item__order__buyer=request.user,
             status='active',
-        ).select_related('order_item__website', 'order_item__order')
+        ).select_related(
+            'order_item__website',
+            'order_item__order',
+        )
 
         data = []
         for plan in plans:
             website = plan.order_item.website
             order = plan.order_item.order
 
+            # ─── Total paid so far ───
             total_paid = plan.payments.filter(status='paid').aggregate(
                 total=Sum('amount')
             )['total'] or 0
 
+            # ─── Progress percentage ───
             progress = (
                 int((total_paid / plan.total_amount) * 100)
                 if plan.total_amount > 0 else 0
+            )
+
+            # ─── Payment schedule ───
+            payments = list(
+                plan.payments.order_by('due_date').values(
+                    'id',
+                    'amount',
+                    'due_date',
+                    'paid_date',
+                    'status',
+                )
             )
 
             data.append({
@@ -292,6 +298,13 @@ class BuyerInstallmentsView(generics.ListAPIView):
                 'total_paid': total_paid,
                 'progress': progress,
                 'currency': order.currency,
+
+                # ─── NEW: Payment schedule ───
+                'payments': payments,
+
+                # ─── NEW: Suspension state (kill switch) ───
+                'suspended_at': plan.suspended_at,
+                'suspension_reason': plan.suspension_reason,
             })
 
         return Response(data)
