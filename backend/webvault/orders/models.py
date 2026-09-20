@@ -305,4 +305,69 @@ class Handover(models.Model):
 
     @property
     def is_completed(self):
-        return self.status == 'completed'
+        return self.status == 'complete
+
+class InstallmentDefault(models.Model):
+    """
+    Tracks the default → grace → suspension → termination lifecycle
+    for an installment plan.
+    """
+    STATUS_CHOICES = [
+        ('overdue', 'Payment Overdue'),
+        ('grace_period', 'In Grace Period'),
+        ('grace_expired', 'Grace Period Expired'),
+        ('suspended', 'Access Suspended'),
+        ('terminated', 'Terminated'),
+        ('resolved', 'Resolved — Buyer Paid'),
+    ]
+
+    plan = models.OneToOneField(
+        InstallmentPlan,
+        on_delete=models.CASCADE,
+        related_name='default_case',
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default='overdue',
+    )
+
+    # ─── Timeline ───
+    overdue_since = models.DateTimeField()
+    grace_expires_at = models.DateTimeField()
+    suspended_at = models.DateTimeField(null=True, blank=True)
+    restoration_deadline = models.DateTimeField(null=True, blank=True)
+    terminated_at = models.DateTimeField(null=True, blank=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    # ─── Kill switch ───
+    suspended_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='suspensions_issued',
+    )
+    suspension_reason = models.TextField(blank=True)
+
+    # ─── Final accounting ───
+    total_paid_at_termination = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True,
+    )
+    refund_issued = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True,
+    )
+    refund_reason = models.TextField(blank=True)
+
+    # ─── Notification tracking ───
+    buyer_notified_at = models.DateTimeField(null=True, blank=True)
+    seller_notified_at = models.DateTimeField(null=True, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"Default case for Plan #{self.plan_id} — {self.status}"
