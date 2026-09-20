@@ -2222,3 +2222,244 @@ class AdminDisputeResolveView(APIView):
 
         except requests.RequestException as e:
             return {'success': False, 'error': str(e)}
+
+
+# ═════════════════════════════════════════════
+# INSTALLMENT DEFAULT / KILL SWITCH
+# ═════════════════════════════════════════════
+
+class InstallmentDefaultStatusView(APIView):
+    """
+    Returns the current default status for a specific installment plan.
+    Auto-detects overdue state on every call.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, plan_id):
+        try:
+            plan = InstallmentPlan.objects.select_related(
+                'order_item__website__owner',
+                'order_item__order__buyer',
+            ).get(id=plan_id)
+        except InstallmentPlan.DoesNotExist:
+            return Response({'error': 'Plan not found.'}, status=404)
+
+        user = request.user
+        is_buyer = plan.order_item.order.buyer_id == user.id
+        is_seller = plan.order_item.website.owner_id == user.id
+        is_admin = user.is_staff
+
+        if not (is_buyer or is_seller or is_admin):
+            return Response({'error': 'Not authorized.'}, status=403)
+
+        # Auto-detect overdue
+        default_case = detect_overdue_installments(plan)
+
+        if not default_case:
+            return Response({
+                'status': 'healthy',
+                'default_case': None,
+            })
+
+        return Response({
+            'status': default_case.status,
+            'default_case': {
+                'id': default_case.id,
+                'status': default_case.status,
+                'overdue_since': default_case.overdue_since,
+                'grace_expires_at': default_case.grace_expires_at,
+                'suspended_at': default_case.suspended_at,
+                'restoration_deadline': default_case.restoration_deadline,
+                'terminated_at': default_case.terminated_at,
+                'suspension_reason': default_case.suspension_reason,
+                'total_paid_at_termination': (
+                    float(default_case.total_paid_at_termination)
+                    if default_case.total_paid_at_termination else None
+                ),
+                'refund_issued': (
+                    float(default_case.refund_issued)
+                    if default_case.refund_issued else None
+                ),
+            },
+        })
+
+
+class SellerSuspendAccessView(APIView):
+    """
+    Seller clicks the kill switch.
+    - Marks the plan as suspended
+    - Buyer loses access to handover credentials
+    - Buyer gets 30 days to restore
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, plan_id):
+        try:
+            plan = InstallmentPlan.objects.select_related(
+                'order_item__website__owner',
+                'order_item__order__buyer',
+                'order_item__website',
+            ).get(id=plan_id)
+        except InstallmentPlan.DoesNotExist:
+            return Response({'error': 'Plan not found.'}, status=404)
+
+        if plan.order_item.website.owner_id != request.user.id:
+            return Response(
+                {'error': 'Only the seller can suspend access.'},
+                status=403,
+            )
+
+        try:
+            default_case = plan.default_case
+        except InstallmentDefault.DoesNotExist:
+            return Response(
+                {'error': 'No default case exists for this plan.'},
+                status=400,
+            )
+
+        if default_case.status != 'grace_expired':
+            return Response(
+                {
+                    'error': (
+                        f'Cannot suspend — status is "{default_case.status}". '
+                        f'Wait for grace period to expire.'
+                    )
+                },
+                status=400,
+            )
+
+        reason = request.data.get('reason', '').strip()
+        if not reason:
+            return Response(
+                {'error': 'A suspension reason is required.'},
+                status=400,
+            )
+
+        now = timezone.now()
+
+        with transaction.atomic():
+            # Update the default case
+            default_case.status = 'suspended'
+            default_case.suspended_at = now
+            default_case.restoration_deadline = now + timedelta(
+                days=RESTORATION_WINDOW_DAYS
+            )
+            default_case.suspended_by = request.user
+            default_case.suspension_reason = reason[:2000]
+            default_case.save()
+
+            # Update the plan
+            plan.suspended_at = now
+            plan.suspension_reason = reason[:2000]
+            plan.save(update_fields=['suspended_at', 'suspension_reason'])
+
+            # Notify buyer
+            Notification.objects.create(
+                recipient=plan.order_item.order.buyer,
+                message=(
+                    f"🚫 Access suspended for '{plan.order_item.website.name}'. "
+                    f"Reason: {reason[:200]}. "
+                    f"You have {RESTORATION_WINDOW_DAYS} days to resume payments "
+                    f"and restore access."
+                ),
+                link=f"/buyer/installments",
+            )
+
+            # Log it
+            log_action(
+                request=request,
+                action='suspend',
+                obj=plan,
+                object_type='InstallmentPlan',
+                description=(
+                    f"Seller suspended access for '{plan.order_item.website.name}'"
+                ),
+                metadata={
+                    'plan_id': plan.id,
+                    'reason': reason[:500],
+                    'restoration_deadline': default_case.restoration_deadline.isoformat(),
+                },
+            )
+
+        return Response({
+            'message': 'Access suspended. Buyer has 30 days to restore.',
+            'default_case': {
+                'status': default_case.status,
+                'suspended_at': default_case.suspended_at,
+                'restoration_deadline': default_case.restoration_deadline,
+            },
+        })
+
+
+class SellerRestoreAccessView(APIView):
+    """
+    Seller (or admin) restores access after the buyer pays an overdue amount.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, plan_id):
+        try:
+            plan = InstallmentPlan.objects.select_related(
+                'order_item__website__owner',
+                'order_item__order__buyer',
+                'order_item__website',
+            ).get(id=plan_id)
+        except InstallmentPlan.DoesNotExist:
+            return Response({'error': 'Plan not found.'}, status=404)
+
+        # Only seller or admin
+        is_seller = plan.order_item.website.owner_id == request.user.id
+        is_admin = request.user.is_staff
+        if not (is_seller or is_admin):
+            return Response({'error': 'Not authorized.'}, status=403)
+
+        try:
+            default_case = plan.default_case
+        except InstallmentDefault.DoesNotExist:
+            return Response(
+                {'error': 'No default case exists.'},
+                status=400,
+            )
+
+        if default_case.status != 'suspended':
+            return Response(
+                {'error': f'Cannot restore — status is "{default_case.status}".'},
+                status=400,
+            )
+
+        now = timezone.now()
+
+        with transaction.atomic():
+            default_case.status = 'resolved'
+            default_case.resolved_at = now
+            default_case.save()
+
+            plan.suspended_at = None
+            plan.suspension_reason = ''
+            plan.save(update_fields=['suspended_at', 'suspension_reason'])
+
+            # Mark overdue payment(s) back to pending
+            plan.payments.filter(status='overdue').update(status='pending')
+
+            # Notify buyer
+            Notification.objects.create(
+                recipient=plan.order_item.order.buyer,
+                message=(
+                    f"✅ Access restored for '{plan.order_item.website.name}'. "
+                    f"Thank you for resuming payments."
+                ),
+                link=f"/buyer/installments",
+            )
+
+            log_action(
+                request=request,
+                action='activate',
+                obj=plan,
+                object_type='InstallmentPlan',
+                description=(
+                    f"Access restored for '{plan.order_item.website.name}'"
+                ),
+                metadata={'plan_id': plan.id},
+            )
+
+        return Response({'message': 'Access restored.'})
