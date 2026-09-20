@@ -32,6 +32,21 @@ urlpatterns = [
         HandoverDisputeView.as_view(),
         name='handover-dispute',
     ),
+    path(
+        'installments/<int:plan_id>/default-status/',
+        InstallmentDefaultStatusView.as_view(),
+        name='installment-default-status',
+    ),
+    path(
+        'installments/<int:plan_id>/suspend/',
+        SellerSuspendAccessView.as_view(),
+        name='installment-suspend',
+    ),
+    path(
+        'installments/<int:plan_id>/restore/',
+        SellerRestoreAccessView.as_view(),
+        name='installment-restore',
+    ),
     
     # Buyer dashboard endpoints
     path('buyer/dashboard/stats/', BuyerDashboardStatsView.as_view(), name='buyer-dashboard-stats'),
