@@ -18,6 +18,11 @@ urlpatterns = [
         name='handover-prepare',
     ),
     path(
+    'seller/installment-defaults/',
+    SellerInstallmentDefaultsView.as_view(),
+    name='seller-installment-defaults',
+    ),
+    path(
         'order-items/<int:order_item_id>/handover/reveal/',
         HandoverRevealView.as_view(),
         name='handover-reveal',
