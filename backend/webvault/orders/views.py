@@ -2523,3 +2523,31 @@ class SellerRestoreAccessView(APIView):
             )
 
         return Response({'message': 'Access restored.'})
+
+class SellerInstallmentDefaultsView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        cases = InstallmentDefault.objects.filter(
+            plan__order_item__website__owner=request.user,
+            status__in=['overdue', 'grace_expired', 'suspended'],
+        ).select_related(
+            'plan__order_item__order__buyer',
+            'plan__order_item__website',
+        ).order_by('grace_expires_at')
+
+        data = [
+            {
+                'id': c.id,
+                'plan_id': c.plan.id,
+                'website_name': c.plan.order_item.website.name,
+                'buyer_username': c.plan.order_item.order.buyer.username,
+                'status': c.status,
+                'overdue_since': c.overdue_since,
+                'grace_expires_at': c.grace_expires_at,
+                'suspended_at': c.suspended_at,
+                'restoration_deadline': c.restoration_deadline,
+            }
+            for c in cases
+        ]
+        return Response(data)
