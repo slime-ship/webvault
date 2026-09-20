@@ -2,6 +2,8 @@
 import requests
 from django.core.cache import cache
 from django.conf import settings
+from datetime import timedelta
+from django.utils import timezone
 
 
 
@@ -11,6 +13,82 @@ from django.conf import settings
 
 PAYSTACK_BASE_URL = 'https://api.paystack.co'
 
+GRACE_PERIOD_DAYS = 5
+RESTORATION_WINDOW_DAYS = 30
+
+
+def detect_overdue_installments(plan):
+    """
+    Check if the plan has an overdue payment.
+    If so, ensure an InstallmentDefault case exists.
+    Returns the InstallmentDefault or None.
+    """
+    from .models import InstallmentDefault
+
+    # Find the next unpaid installment
+    next_due = plan.payments.filter(
+        status__in=['pending', 'overdue']
+    ).order_by('due_date').first()
+
+    if not next_due:
+        # No pending payments → nothing overdue
+        return None
+
+    today = timezone.now().date()
+
+    # If not yet due, no default
+    if next_due.due_date >= today:
+        # If there was a default case but buyer paid, resolve it
+        existing = getattr(plan, 'default_case', None)
+        if existing and existing.status in ('overdue', 'grace_period', 'grace_expired'):
+            existing.status = 'resolved'
+            existing.resolved_at = timezone.now()
+            existing.save()
+        return existing
+
+    # Payment IS overdue
+    days_overdue = (today - next_due.due_date).days
+
+    # Ensure a default case exists
+    default_case, created = InstallmentDefault.objects.get_or_create(
+        plan=plan,
+        defaults={
+            'status': 'overdue',
+            'overdue_since': timezone.now(),
+            'grace_expires_at': timezone.now() + timedelta(days=GRACE_PERIOD_DAYS),
+        },
+    )
+
+    if created:
+        # Mark the payment as overdue
+        next_due.status = 'overdue'
+        next_due.save(update_fields=['status'])
+
+        # Notify buyer + seller
+        from .models import Notification
+        Notification.objects.create(
+            recipient=plan.order_item.order.buyer,
+            message=(
+                f"⚠️ Your installment payment for '{plan.order_item.website.name}' "
+                f"is overdue. Grace period ends in {GRACE_PERIOD_DAYS} days."
+            ),
+            link=f"/buyer/installments",
+        )
+        Notification.objects.create(
+            recipient=plan.order_item.website.owner,
+            message=(
+                f"⚠️ Buyer missed an installment payment for "
+                f"'{plan.order_item.website.name}'. Grace period: {GRACE_PERIOD_DAYS} days."
+            ),
+            link=f"/dashboard/installments",
+        )
+
+    # Advance status based on time passed
+    if default_case.status == 'overdue' and timezone.now() > default_case.grace_expires_at:
+        default_case.status = 'grace_expired'
+        default_case.save(update_fields=['status'])
+
+    return default_case
 
 def _paystack_headers():
     return {
