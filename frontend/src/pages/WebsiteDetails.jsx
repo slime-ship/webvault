@@ -4,6 +4,7 @@ import { Link, useParams, useNavigate } from 'react-router-dom'
 import Navbar from '../components/Navbar'
 import Avatar from '../components/Avatar'
 import StarRating from '../components/StarRating'
+import InstallmentConsentModal from '../components/InstallmentConsentModal'
 import { useAuth } from '../context/AuthContext'
 import api from '../services/api'
 import { getMediaUrl } from '../utils/media'
@@ -19,6 +20,11 @@ function WebsiteDetails() {
   const [error, setError] = useState('')
   const [orderLoading, setOrderLoading] = useState(false)
   const [orderError, setOrderError] = useState('')
+
+  // ─────────────────────────────────────────────
+  // Installment consent modal state
+  // ─────────────────────────────────────────────
+  const [showConsentModal, setShowConsentModal] = useState(false)
 
   // ─────────────────────────────────────────────
   // Load website
@@ -62,7 +68,7 @@ function WebsiteDetails() {
   // ─────────────────────────────────────────────
   // Order handler
   // ─────────────────────────────────────────────
-  const handleOrder = async (type) => {
+  const handleOrder = async (type, consentGranted = false) => {
     if (!isAuthenticated) {
       navigate('/login')
       return
@@ -77,20 +83,49 @@ function WebsiteDetails() {
         type,
         duration_days: type === 'rental' ? 30 : undefined,
         number_of_installments: type === 'installment' ? 3 : undefined,
+        // ─── Consent flag (required by backend for installments) ───
+        installment_consent:
+          type === 'installment' ? consentGranted : undefined,
       }
 
       const response = await api.post('/orders/create/', payload)
       navigate(`/orders/${response.data.id}`)
     } catch (err) {
       console.error('Order creation failed:', err)
-      setOrderError(
-        err.response?.data?.message ||
-        err.response?.data?.detail ||
-        'Failed to create order. Please try again.'
-      )
+
+      // Handle field-specific errors
+      const data = err.response?.data
+      let msg = 'Failed to create order. Please try again.'
+
+      if (typeof data === 'string') {
+        msg = data
+      } else if (data && typeof data === 'object') {
+        // Take the first field error
+        const firstKey = Object.keys(data)[0]
+        const firstVal = data[firstKey]
+        msg = Array.isArray(firstVal) ? firstVal[0] : String(firstVal)
+      }
+
+      setOrderError(msg)
     } finally {
       setOrderLoading(false)
     }
+  }
+
+  // ─────────────────────────────────────────────
+  // Installment consent intercept
+  // ─────────────────────────────────────────────
+  const handleInstallmentClick = () => {
+    if (!isAuthenticated) {
+      navigate('/login')
+      return
+    }
+    setShowConsentModal(true)
+  }
+
+  const handleConsentConfirm = () => {
+    setShowConsentModal(false)
+    handleOrder('installment', true)
   }
 
   // ─────────────────────────────────────────────
@@ -116,7 +151,7 @@ function WebsiteDetails() {
             <h1 className="text-2xl font-bold text-white">Website not found</h1>
             <p className="mt-3 text-red-400">{error}</p>
             <Link
-              to="/"
+              to="/marketplace"
               className="mt-6 inline-flex rounded-lg bg-indigo-600 px-5 py-3 font-semibold text-white transition hover:bg-indigo-500"
             >
               Back to Marketplace
@@ -134,7 +169,7 @@ function WebsiteDetails() {
         <div className="mx-auto max-w-3xl px-6 py-20 text-center">
           <h1 className="text-2xl font-bold">Website not found</h1>
           <Link
-            to="/"
+            to="/marketplace"
             className="mt-6 inline-flex rounded-lg bg-indigo-600 px-5 py-3 font-semibold"
           >
             Back to Marketplace
@@ -147,7 +182,6 @@ function WebsiteDetails() {
   // ─────────────────────────────────────────────
   // Derived data
   // ─────────────────────────────────────────────
-  // Replace with:
   const imageUrl = getMediaUrl(website.image)
 
   const technologies = website.technology
@@ -164,7 +198,7 @@ function WebsiteDetails() {
 
       <main className="mx-auto max-w-7xl px-6 py-10">
         <Link
-          to="/"
+          to="/marketplace"
           className="mb-8 inline-flex text-sm text-slate-400 transition hover:text-white"
         >
           ← Back to Marketplace
@@ -420,12 +454,15 @@ function WebsiteDetails() {
                 </p>
                 <button
                   type="button"
-                  onClick={() => handleOrder('installment')}
+                  onClick={handleInstallmentClick}
                   disabled={orderLoading}
                   className="mt-4 w-full rounded-lg border border-slate-700 py-3 font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {orderLoading ? 'Processing...' : 'Choose Installment'}
                 </button>
+                <p className="mt-2 text-center text-xs text-slate-500">
+                  Terms apply · Requires acknowledgment
+                </p>
               </div>
 
               {/* Rental */}
@@ -469,6 +506,15 @@ function WebsiteDetails() {
             </div>
           </div>
         </div>
+
+        {/* ─────────── INSTALLMENT CONSENT MODAL ─────────── */}
+        {showConsentModal && (
+          <InstallmentConsentModal
+            website={website}
+            onConfirm={handleConsentConfirm}
+            onCancel={() => setShowConsentModal(false)}
+          />
+        )}
       </main>
     </div>
   )
