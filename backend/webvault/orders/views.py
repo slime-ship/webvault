@@ -1560,48 +1560,108 @@ class HandoverPrepareView(APIView):
 
 
 class HandoverRevealView(APIView):
-    """Buyer reveals encrypted credentials. Every reveal is audit-logged."""
+    """
+    Buyer reveals encrypted credentials. Every reveal is audit-logged.
+
+    Suspension guard: If the parent order is an installment purchase
+    and the plan has been suspended by the seller (due to overdue
+    payments), the reveal is blocked with 403.
+    """
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request, order_item_id):
+        # ─────────────────────────────────────────────
+        # 1. Load order item
+        # ─────────────────────────────────────────────
         try:
             item = OrderItem.objects.select_related(
                 'website', 'order', 'order__buyer'
             ).get(id=order_item_id)
         except OrderItem.DoesNotExist:
-            return Response({'error': 'Order item not found.'}, status=404)
+            return Response(
+                {'error': 'Order item not found.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
 
+        # ─────────────────────────────────────────────
+        # 2. Verify buyer
+        # ─────────────────────────────────────────────
         if item.order.buyer_id != request.user.id:
             return Response(
                 {'error': 'Only the buyer can reveal credentials.'},
-                status=403,
+                status=status.HTTP_403_FORBIDDEN,
             )
 
+        # ─────────────────────────────────────────────
+        # 3. Check for installment suspension (KILL SWITCH)
+        # ─────────────────────────────────────────────
+        try:
+            plan = item.installment_plan
+            if plan.suspended_at:
+                return Response(
+                    {
+                        'error': (
+                            'Access to credentials is suspended due to '
+                            'overdue installment payments. Resume payments '
+                            'to restore access.'
+                        ),
+                        'suspended_at': plan.suspended_at,
+                        'suspension_reason': plan.suspension_reason,
+                    },
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+        except InstallmentPlan.DoesNotExist:
+            # Not an installment purchase — proceed normally
+            pass
+
+        # ─────────────────────────────────────────────
+        # 4. Load handover
+        # ─────────────────────────────────────────────
         try:
             handover = Handover.objects.get(order_item=item)
         except Handover.DoesNotExist:
-            return Response({'error': 'Handover not found.'}, status=404)
+            return Response(
+                {'error': 'Handover not found.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
 
+        # ─────────────────────────────────────────────
+        # 5. Ensure handover is in a revealable state
+        # ─────────────────────────────────────────────
         if handover.status not in ('prepared', 'completed', 'disputed'):
             return Response(
                 {'error': 'Credentials are not available yet.'},
-                status=400,
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
+        # ─────────────────────────────────────────────
+        # 6. Handle empty credentials
+        # ─────────────────────────────────────────────
         if not handover.credentials_encrypted:
             return Response({'credentials': []})
 
+        # ─────────────────────────────────────────────
+        # 7. Decrypt
+        # ─────────────────────────────────────────────
         try:
             creds = decrypt_credentials(handover.credentials_encrypted)
         except EncryptionError as e:
-            return Response({'error': str(e)}, status=500)
+            return Response(
+                {'error': str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
 
-        # Increment reveal counter (use F() for atomic increment)
+        # ─────────────────────────────────────────────
+        # 8. Atomic reveal counter increment
+        # ─────────────────────────────────────────────
         handover.reveal_count = F('reveal_count') + 1
         handover.last_revealed_at = timezone.now()
         handover.save(update_fields=['reveal_count', 'last_revealed_at'])
         handover.refresh_from_db()
 
+        # ─────────────────────────────────────────────
+        # 9. Audit log
+        # ─────────────────────────────────────────────
         log_action(
             request=request,
             action='other',
@@ -1614,14 +1674,20 @@ class HandoverRevealView(APIView):
             },
         )
 
+        # ─────────────────────────────────────────────
+        # 10. Response
+        # ─────────────────────────────────────────────
         return Response({
             'credentials': [
-                {'key': k, 'label': v.get('label', k), 'value': v.get('value', '')}
+                {
+                    'key': k,
+                    'label': v.get('label', k),
+                    'value': v.get('value', ''),
+                }
                 for k, v in creds.items()
             ],
             'reveal_count': handover.reveal_count,
         })
-
 
 class HandoverConfirmView(APIView):
     """Buyer confirms the handover. Starts the 7-day escrow timer."""
