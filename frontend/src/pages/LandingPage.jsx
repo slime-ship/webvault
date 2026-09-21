@@ -36,7 +36,7 @@ function LandingPage() {
   }, [])
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-slate-950 text-white">
+   <div className="min-h-screen bg-slate-950 text-white">
       <Navbar />
 
       <Hero featured={featured} />
