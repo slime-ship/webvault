@@ -305,7 +305,7 @@ class Handover(models.Model):
 
     @property
     def is_completed(self):
-        return self.status == 'complete
+        return self.status == 'complete'
 
 class InstallmentDefault(models.Model):
     """

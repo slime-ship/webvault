@@ -363,24 +363,6 @@ class BuyerInstallmentsView(generics.ListAPIView):
         ).distinct()
 
 
-class BuyerRentalsView(generics.ListAPIView):
-    permission_classes = [permissions.IsAuthenticated]
-
-    def get(self, request, *args, **kwargs):
-        rentals = Rental.objects.filter(
-            order_item__order__buyer=request.user,
-            status='active',
-            end_date__gte=timezone.now().date(),
-        ).select_related('order_item__website')
-
-        data = []
-        for rental in rentals:
-            website = rental.order_item.website
-            data.append({
-                'id': rental.id,
-                'website_name': website.name,
-
-
 class BuyerOrdersView(generics.ListAPIView):
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = OrderSerializer
