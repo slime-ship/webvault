@@ -52,6 +52,7 @@ from .models import (
     Order, OrderItem, Payment, Payout, Rental,
     InstallmentPlan, InstallmentPayment,
     Notification, BankAccount, Handover,
+    InstallmentDefault,        # ← ADD THIS
 )
 from .serializers import *
 from .utils import *
