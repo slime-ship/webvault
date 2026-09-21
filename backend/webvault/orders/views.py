@@ -245,16 +245,14 @@ class BuyerDashboardStatsView(APIView):
 class BuyerPurchasesView(generics.ListAPIView):
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = WebsiteSerializer
-
-    def get_queryset(self):
-        return Website.objects.filter(
-            orderitem__order__buyer=self.request.user,
-            orderitem__order__status__in=['paid', 'completed'],
-            orderitem__type='purchase',
-        ).distinct()
-
+# ═════════════════════════════════════════════
+# BUYER — RENTALS
+# ═════════════════════════════════════════════
 
 class BuyerRentalsView(generics.ListAPIView):
+    """
+    Returns the buyer's active rentals (still within their end_date).
+    """
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request, *args, **kwargs):
@@ -262,16 +260,39 @@ class BuyerRentalsView(generics.ListAPIView):
             order_item__order__buyer=request.user,
             status='active',
             end_date__gte=timezone.now().date(),
-        ).select_related('order_item__website')
+        ).select_related('order_item__website', 'order_item__order')
 
         data = []
         for rental in rentals:
             website = rental.order_item.website
+            order = rental.order_item.order
+
             data.append({
                 'id': rental.id,
                 'website_name': website.name,
-                'websiteclass BuyerInstallmentsView(generics.ListAPIView):
-                
+                'website_id': website.id,
+                'start_date': rental.start_date,
+                'end_date': rental.end_date,
+                'duration_days': rental.duration_days,
+                'status': rental.status,
+                'price': rental.order_item.price,
+                'currency': order.currency,
+            })
+
+        return Response(data)
+
+
+# ═════════════════════════════════════════════
+# BUYER — INSTALLMENTS
+# ═════════════════════════════════════════════
+
+class BuyerInstallmentsView(generics.ListAPIView):
+    """
+    Returns the buyer's active installment plans with:
+    - Progress summary
+    - Full payment schedule
+    - Suspension state (from the kill switch)
+    """
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request, *args, **kwargs):
@@ -325,15 +346,39 @@ class BuyerRentalsView(generics.ListAPIView):
                 'progress': progress,
                 'currency': order.currency,
 
-                # ─── NEW: Payment schedule ───
+                # ─── Payment schedule ───
                 'payments': payments,
 
-                # ─── NEW: Suspension state (kill switch) ───
+                # ─── Suspension state (kill switch) ───
                 'suspended_at': plan.suspended_at,
                 'suspension_reason': plan.suspension_reason,
             })
 
         return Response(data)
+    def get_queryset(self):
+        return Website.objects.filter(
+            orderitem__order__buyer=self.request.user,
+            orderitem__order__status__in=['paid', 'completed'],
+            orderitem__type='purchase',
+        ).distinct()
+
+
+class BuyerRentalsView(generics.ListAPIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, *args, **kwargs):
+        rentals = Rental.objects.filter(
+            order_item__order__buyer=request.user,
+            status='active',
+            end_date__gte=timezone.now().date(),
+        ).select_related('order_item__website')
+
+        data = []
+        for rental in rentals:
+            website = rental.order_item.website
+            data.append({
+                'id': rental.id,
+                'website_name': website.name,
 
 
 class BuyerOrdersView(generics.ListAPIView):
