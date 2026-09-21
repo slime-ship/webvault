@@ -71,7 +71,7 @@ function Hero({ featured }) {
   const previews = featured.length > 0 ? featured : []
 
   return (
-    <section className="relative overflow-hidden">
+    <section className="relative isolate overflow-hidden">
       {/* Background glow */}
       <div
         className="pointer-events-none absolute inset-0 opacity-60"
