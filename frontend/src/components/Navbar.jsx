@@ -77,7 +77,7 @@ function Navbar() {
     'px-4 pt-4 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500'
 
   return (
-    <nav className="sticky top-0 z-50 border-b border-slate-800 bg-slate-950/95 backdrop-blur">
+    <nav className="sticky top-0 z-50 border-b border-slate-800 bg-slate-950">
       <div className="mx-auto max-w-7xl px-6">
         <div className="flex h-16 items-center justify-between">
 
