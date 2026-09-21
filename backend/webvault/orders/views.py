@@ -242,14 +242,24 @@ class BuyerDashboardStatsView(APIView):
             'total_orders': Order.objects.filter(buyer=user).count(),
         })
 
-
 class BuyerPurchasesView(generics.ListAPIView):
+    """
+    Websites the buyer has purchased outright.
+    """
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = WebsiteSerializer
+
+    def get_queryset(self):
+        return Website.objects.filter(
+            orderitem__order__buyer=self.request.user,
+            orderitem__order__status__in=['paid', 'completed'],
+            orderitem__type='purchase',
+        ).distinct()
+
+
 # ═════════════════════════════════════════════
 # BUYER — RENTALS
 # ═════════════════════════════════════════════
-
 class BuyerRentalsView(generics.ListAPIView):
     """
     Returns the buyer's active rentals (still within their end_date).
@@ -356,12 +366,6 @@ class BuyerInstallmentsView(generics.ListAPIView):
             })
 
         return Response(data)
-    def get_queryset(self):
-        return Website.objects.filter(
-            orderitem__order__buyer=self.request.user,
-            orderitem__order__status__in=['paid', 'completed'],
-            orderitem__type='purchase',
-        ).distinct()
 
 
 class BuyerOrdersView(generics.ListAPIView):
