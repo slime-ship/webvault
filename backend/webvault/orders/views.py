@@ -55,11 +55,7 @@ from .models import (
 )
 from .serializers import *
 from .utils import *
-from .encryption import (
-    encrypt_credentials,
-    decrypt_credentials,
-    EncryptionError,
-)
+from .encryption import *
 
 User = get_user_model()
 
@@ -69,6 +65,14 @@ User = get_user_model()
 # ═════════════════════════════════════════════
 
 class OrderCreateView(generics.CreateAPIView):
+    """
+    Creates a new order (purchase, rental, or installment).
+
+    - Validates payload via OrderCreateSerializer
+    - Enforces installment consent
+    - Notifies affected sellers
+    - Writes an audit log entry
+    """
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = OrderCreateSerializer
     throttle_classes = [OrderRateThrottle]
@@ -78,7 +82,11 @@ class OrderCreateView(generics.CreateAPIView):
         serializer.is_valid(raise_exception=True)
         order = serializer.save()
 
-        # Notify sellers
+        first_item = order.items.first()
+
+        # ─────────────────────────────────────────────
+        # 1. NOTIFY SELLERS
+        # ─────────────────────────────────────────────
         for item in order.items.all():
             seller = item.website.owner
             if seller and seller != request.user:
@@ -91,27 +99,42 @@ class OrderCreateView(generics.CreateAPIView):
                     link=f"/orders/{order.id}/",
                 )
 
-        # Audit log
-        first_item = order.items.first()
+        # ─────────────────────────────────────────────
+        # 2. AUDIT LOG
+        # ─────────────────────────────────────────────
+        order_type_label = (
+            first_item.get_type_display() if first_item else 'unknown'
+        )
+
         log_action(
             request=request,
             action='create',
             obj=order,
             object_type='Order',
             description=(
-                f"Order #{order.id} created "
-                f"({first_item.get_type_display() if first_item else 'unknown'})"
+                f"Order #{order.id} created ({order_type_label})"
             ),
             metadata={
                 'order_id': order.id,
                 'total_amount': float(order.total_amount),
                 'currency': order.currency,
+                'installment_consent': (
+                    request.data.get('installment_consent', False)
+                    if first_item and first_item.type == 'installment'
+                    else None
+                ),
                 'items': [
                     {
                         'website_id': item.website.id,
                         'website_name': item.website.name,
-                        'seller_id': item.website.owner.id if item.website.owner else None,
-                        'seller_username': item.website.owner.username if item.website.owner else None,
+                        'seller_id': (
+                            item.website.owner.id
+                            if item.website.owner else None
+                        ),
+                        'seller_username': (
+                            item.website.owner.username
+                            if item.website.owner else None
+                        ),
                         'type': item.type,
                         'price': float(item.price),
                     }
@@ -120,6 +143,9 @@ class OrderCreateView(generics.CreateAPIView):
             },
         )
 
+        # ─────────────────────────────────────────────
+        # 3. RESPONSE
+        # ─────────────────────────────────────────────
         return Response(
             OrderSerializer(order).data,
             status=status.HTTP_201_CREATED,
