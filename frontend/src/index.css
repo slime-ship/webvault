@@ -1,4 +1,29 @@
 @import "tailwindcss";
+/* ───────────────────────────────────────────── */
+/* GLOBAL LAYOUT SAFETY                          */
+/* ───────────────────────────────────────────── */
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+html, body {
+  height: auto;
+  min-height: 100%;
+  overflow-x: hidden;   /* prevent horizontal scroll */
+  overflow-y: visible;  /* allow vertical scroll */
+}
+
+#root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+#root > * {
+  flex-shrink: 0;
+}
+
 
 @keyframes wv-spin {
   from { transform: rotate(0deg); }
