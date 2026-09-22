@@ -161,15 +161,6 @@ const LockIcon = (p) => (
   </Icon>
 )
 
-const UsersIcon = (p) => (
-  <Icon {...p}>
-    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-    <circle cx="9" cy="7" r="4" />
-    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-  </Icon>
-)
-
 const TrendingIcon = (p) => (
   <Icon {...p}>
     <path d="m22 7-8.5 8.5-5-5L2 17" />
@@ -214,14 +205,6 @@ const SparkleIcon = (p) => (
   </Icon>
 )
 
-const LayersIcon = (p) => (
-  <Icon {...p}>
-    <path d="m12.83 2.18 8.5 4.25a1 1 0 0 1 0 1.79l-8.5 4.25a2 2 0 0 1-1.66 0L2.67 8.22a1 1 0 0 1 0-1.79l8.5-4.25a2 2 0 0 1 1.66 0Z" />
-    <path d="m2.67 12.72 8.5 4.25a2 2 0 0 0 1.66 0l8.5-4.25" />
-    <path d="m2.67 17.22 8.5 4.25a2 2 0 0 0 1.66 0l8.5-4.25" />
-  </Icon>
-)
-
 const DownloadIcon = (p) => (
   <Icon {...p}>
     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -235,18 +218,6 @@ const UploadIcon = (p) => (
     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
     <polyline points="17 8 12 3 7 8" />
     <line x1="12" x2="12" y1="3" y2="15" />
-  </Icon>
-)
-
-const MessageIcon = (p) => (
-  <Icon {...p}>
-    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-  </Icon>
-)
-
-const StarIcon = (p) => (
-  <Icon {...p}>
-    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
   </Icon>
 )
 
@@ -335,13 +306,13 @@ function Hero({ featured }) {
   return (
     <section className="relative isolate overflow-hidden">
       <div
-  className="pointer-events-none absolute inset-0"
-  style={{
-    background:
-      'radial-gradient(circle at 50% 0%, rgba(99, 102, 241, 0.15), transparent 50%), radial-gradient(circle at 100% 30%, rgba(168, 85, 247, 0.08), transparent 40%)',
-  }}
-  aria-hidden="true"
-/>
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            'radial-gradient(circle at 50% 0%, rgba(99, 102, 241, 0.15), transparent 50%), radial-gradient(circle at 100% 30%, rgba(168, 85, 247, 0.08), transparent 40%)',
+        }}
+        aria-hidden="true"
+      />
 
       <div className="relative mx-auto max-w-7xl px-6 pb-20 pt-16 sm:pt-24 lg:pb-32">
         <div className="grid gap-12 lg:grid-cols-2 lg:items-center">
@@ -418,15 +389,23 @@ function Hero({ featured }) {
   )
 }
 
+/* ═══════════════════════════════════════════════════════════════ */
+/* FLOATING PREVIEWS — FIXED                                       */
+/* ═══════════════════════════════════════════════════════════════ */
+
 function FloatingPreviews({ websites }) {
-  const cards =
-    websites.length > 0
-      ? websites
-      : [
-          { id: 'p1', name: 'SaaS Dashboard', category: 'Finance', buy_price: 2500 },
-          { id: 'p2', name: 'Crypto Wallet UI', category: 'Crypto', buy_price: 1800 },
-          { id: 'p3', name: 'E-commerce Store', category: 'E-commerce', buy_price: 3200 },
-        ]
+  // Always show 3 cards, regardless of how many real listings exist.
+  // Strategy: real websites first, pad with fallback placeholders,
+  // then slice to exactly 3. This prevents `cards[1]` / `cards[2]`
+  // from being `undefined` when the marketplace has fewer than 3
+  // featured listings.
+  const FALLBACKS = [
+    { id: 'fallback-1', name: 'SaaS Dashboard', category: 'Finance', buy_price: 2500 },
+    { id: 'fallback-2', name: 'Crypto Wallet UI', category: 'Crypto', buy_price: 1800 },
+    { id: 'fallback-3', name: 'E-commerce Store', category: 'E-commerce', buy_price: 3200 },
+  ]
+
+  const cards = [...websites, ...FALLBACKS].slice(0, 3)
 
   return (
     <div className="relative h-[400px] w-full sm:h-[500px]">
@@ -454,6 +433,9 @@ function FloatingPreviews({ websites }) {
 }
 
 function FloatCard({ website, className = '', style = {} }) {
+  // Defense in depth: never crash if we somehow get undefined
+  if (!website) return null
+
   const imageUrl = website.image ? getMediaUrl(website.image) : null
 
   return (
@@ -1077,6 +1059,8 @@ function FeaturedWebsites({ websites, loading }) {
 }
 
 function LandingCard({ website }) {
+  if (!website) return null
+
   const imageUrl = getMediaUrl(website.image)
 
   return (
@@ -1586,13 +1570,13 @@ function FinalCTA() {
   return (
     <section className="relative isolate overflow-hidden border-t border-slate-800 py-24 sm:py-32">
       <div
-  className="pointer-events-none absolute inset-0"
-  style={{
-    background:
-      'radial-gradient(ellipse at center, rgba(99, 102, 241, 0.12), transparent 60%)',
-  }}
-  aria-hidden="true"
-/>
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            'radial-gradient(ellipse at center, rgba(99, 102, 241, 0.12), transparent 60%)',
+        }}
+        aria-hidden="true"
+      />
 
       <div className="relative mx-auto max-w-3xl px-6 text-center">
         <div className="inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-4 py-1.5 text-xs font-medium text-indigo-300">
