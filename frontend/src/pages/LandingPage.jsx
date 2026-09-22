@@ -335,12 +335,13 @@ function Hero({ featured }) {
   return (
     <section className="relative isolate overflow-hidden">
       <div
-        className="pointer-events-none absolute inset-0 opacity-60"
-        aria-hidden="true"
-      >
-        <div className="absolute left-1/2 top-0 h-[600px] w-[600px] -translate-x-1/2 rounded-full bg-indigo-600/20 blur-3xl" />
-        <div className="absolute right-0 top-40 h-[400px] w-[400px] rounded-full bg-purple-600/10 blur-3xl" />
-      </div>
+  className="pointer-events-none absolute inset-0"
+  style={{
+    background:
+      'radial-gradient(circle at 50% 0%, rgba(99, 102, 241, 0.15), transparent 50%), radial-gradient(circle at 100% 30%, rgba(168, 85, 247, 0.08), transparent 40%)',
+  }}
+  aria-hidden="true"
+/>
 
       <div className="relative mx-auto max-w-7xl px-6 pb-20 pt-16 sm:pt-24 lg:pb-32">
         <div className="grid gap-12 lg:grid-cols-2 lg:items-center">
