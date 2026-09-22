@@ -1585,9 +1585,14 @@ function FaqItem({ question, answer }) {
 function FinalCTA() {
   return (
     <section className="relative isolate overflow-hidden border-t border-slate-800 py-24 sm:py-32">
-      <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-        <div className="absolute left-1/2 top-1/2 h-[500px] w-[800px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-indigo-600/15 blur-3xl" />
-      </div>
+      <div
+  className="pointer-events-none absolute inset-0"
+  style={{
+    background:
+      'radial-gradient(ellipse at center, rgba(99, 102, 241, 0.12), transparent 60%)',
+  }}
+  aria-hidden="true"
+/>
 
       <div className="relative mx-auto max-w-3xl px-6 text-center">
         <div className="inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-4 py-1.5 text-xs font-medium text-indigo-300">
