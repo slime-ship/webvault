@@ -1,23 +1,14 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { registerSW } from 'virtual:pwa-register'
 import './index.css'
 import App from './App.jsx'
-
-// Register the service worker
-registerSW({
-  immediate: true,
-  onNeedRefresh() {
-    console.log('New version available — refresh to update.')
-  },
-  onOfflineReady() {
-    console.log('WebVault is ready for offline use.')
-  },
-})
+import ErrorBoundary from './components/ErrorBoundary'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </StrictMode>
 )
 
