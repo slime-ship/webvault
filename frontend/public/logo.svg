@@ -6,18 +6,28 @@
     </linearGradient>
   </defs>
 
-  <!-- Rounded square background -->
-  <rect width="512" height="512" rx="112" fill="#0f172a"/>
+  <!-- Full-bleed dark background with subtle rounding -->
+  <rect width="512" height="512" rx="96" fill="#0f172a"/>
 
-  <!-- Outer vault ring (dim, decorative) -->
-  <circle cx="256" cy="256" r="170" fill="none"
-          stroke="url(#brand)" stroke-width="28" opacity="0.35"/>
+  <!-- Vault ring — larger, fills more of the canvas -->
+  <circle
+    cx="256" cy="256" r="188"
+    fill="none"
+    stroke="url(#brand)"
+    stroke-width="32"
+    opacity="0.30"
+  />
 
-  <!-- Bold V -->
-  <path d="M156 176 L256 336 L356 176"
-        fill="none" stroke="url(#brand)"
-        stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Bold V — bigger, closer to edges -->
+  <path
+    d="M132 152 L256 380 L380 152"
+    fill="none"
+    stroke="url(#brand)"
+    stroke-width="60"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
 
-  <!-- Center dial dot -->
-  <circle cx="256" cy="256" r="14" fill="#a855f7"/>
+  <!-- Center dot -->
+  <circle cx="256" cy="256" r="16" fill="#a855f7"/>
 </svg>
