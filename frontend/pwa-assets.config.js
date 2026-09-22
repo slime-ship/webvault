@@ -4,34 +4,41 @@ export default defineConfig({
   headLinkOptions: {
     preset: '2023',
   },
+
   preset: {
-    // Regular icons (any purpose) — NO padding, full bleed
+    // ─────────────────────────────────────────────
+    // Standard icons (any purpose)
+    // Zero padding → logo fills the entire square
+    // ─────────────────────────────────────────────
     transparent: {
       sizes: [64, 192, 512],
       favicons: [[48, 'favicon.ico']],
-      padding: 0,              // ← 0% padding = fills entire space
-      resizeOptions: {
-        fit: 'contain',
-        background: '#0f172a',
-      },
+      padding: 0,
     },
-    // Maskable icon — some padding for the OS "safe zone"
+
+    // ─────────────────────────────────────────────
+    // Maskable icon (Android adaptive icon)
+    // 15% padding leaves room for OS clipping
+    // ─────────────────────────────────────────────
     maskable: {
       sizes: [512],
-      padding: 0.15,           // ← 15% (OS clips outer 20%)
-      resizeOptions: {
-        fit: 'contain',
-        background: '#0f172a',
-      },
+      padding: 0.15,
     },
-    // Apple touch icon — NO padding
+
+    // ─────────────────────────────────────────────
+    // Apple touch icon (iOS home screen)
+    // Zero padding → edge-to-edge
+    // ─────────────────────────────────────────────
     apple: {
       sizes: [180],
-      padding: 0,              // ← 0% padding
-      resizeOptions: {
-        fit: 'contain',
-        background: '#0f172a',
-      },
+      padding: 0,
     },
   },
+
+  // ─────────────────────────────────────────────
+  // SOURCE IMAGE
+  // This is what the generator reads to produce all icons above.
+  // Path is relative to the frontend/ folder.
+  // ─────────────────────────────────────────────
+  images: ['public/logo.svg'],
 })
