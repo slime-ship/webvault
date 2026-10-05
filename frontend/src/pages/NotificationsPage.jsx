@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Bell, ArrowRight } from 'lucide-react' // Added SVG imports
 import Navbar from '../components/Navbar'
 import api from '../services/api'
 
@@ -86,15 +87,18 @@ function NotificationsPage() {
 
         {!loading && !error && notifications.length === 0 && (
           <div className="mt-10 rounded-2xl border border-dashed border-slate-700 bg-slate-900/50 p-12 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-indigo-500/10 text-2xl text-indigo-400">
-              🔔
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-indigo-500/10 text-indigo-400">
+              {/* Replaced 🔔 with Bell SVG */}
+              <Bell className="h-6 w-6" />
             </div>
             <h2 className="mt-5 text-xl font-semibold">No notifications</h2>
             <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-400">
               You're all caught up! When you receive orders or updates, they'll appear here.
             </p>
-            <Link to="/" className="mt-6 inline-flex rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-500">
+            <Link to="/" className="group mt-6 inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-500">
               Browse Marketplace
+              {/* Added ArrowRight for consistency */}
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
             </Link>
           </div>
         )}
@@ -117,9 +121,11 @@ function NotificationsPage() {
                     {notification.link && (
                       <Link
                         to={notification.link}
-                        className="mt-2 inline-block text-sm text-indigo-400 hover:text-indigo-300"
+                        className="group mt-2 inline-flex items-center gap-1.5 text-sm text-indigo-400 hover:text-indigo-300"
                       >
-                        View details →
+                        View details
+                        {/* Replaced → with ArrowRight SVG and added hover animation */}
+                        <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                       </Link>
                     )}
                   </div>
