@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Plus } from 'lucide-react' // Added SVG import
+
 import { getMediaUrl } from '../utils/media'
 import Navbar from '../components/Navbar'
 import { getMyWebsites, deleteMyWebsite } from '../services/websiteService'
@@ -79,9 +81,10 @@ function MyWebsites() {
           </div>
           <Link
             to="/dashboard/add-website"
-            className="inline-flex items-center justify-center rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-500"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-500"
           >
-            + Add Website
+            {/* Replaced + with Plus SVG */}
+            <Plus className="h-4 w-4" /> Add Website
           </Link>
         </div>
 
@@ -107,8 +110,9 @@ function MyWebsites() {
         {/* Empty State */}
         {!loading && !error && websites.length === 0 && (
           <div className="mt-10 rounded-2xl border border-dashed border-slate-700 bg-slate-900/50 p-12 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-indigo-500/10 text-2xl text-indigo-400">
-              +
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-indigo-500/10 text-indigo-400">
+              {/* Replaced + with Plus SVG */}
+              <Plus className="h-6 w-6" />
             </div>
             <h2 className="mt-5 text-xl font-semibold">No websites yet</h2>
             <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-400">
@@ -117,7 +121,7 @@ function MyWebsites() {
             </p>
             <Link
               to="/dashboard/add-website"
-              className="mt-6 inline-flex rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-500"
+              className="group mt-6 inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-500"
             >
               List Your First Website
             </Link>
@@ -128,7 +132,7 @@ function MyWebsites() {
         {!loading && !error && websites.length > 0 && (
           <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {websites.map((website) => {
-              // ✅ FIXED: getMediaUrl, and it's INSIDE the map
+              // FIXED: getMediaUrl, and it's INSIDE the map
               const imageUrl = getMediaUrl(website.image)
 
               return (
