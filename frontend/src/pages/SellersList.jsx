@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Users, BadgeCheck, MapPin } from 'lucide-react' // Added SVG imports
 
 import Navbar from '../components/Navbar'
 import Avatar from '../components/Avatar'
@@ -72,8 +73,9 @@ function SellersList() {
 
         {!loading && !error && sellers.length === 0 && (
           <div className="rounded-2xl border border-dashed border-slate-700 bg-slate-900/50 p-12 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-indigo-500/10 text-2xl text-indigo-400">
-              👥
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-indigo-500/10 text-indigo-400">
+              {/* Replaced 👥 with Users SVG */}
+              <Users className="h-6 w-6" />
             </div>
             <h2 className="mt-5 text-xl font-semibold">No sellers found</h2>
             <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-400">
@@ -101,8 +103,9 @@ function SellersList() {
                         {seller.username}
                       </p>
                       {seller.is_staff && (
-                        <span className="shrink-0 rounded-full bg-yellow-500/10 px-2 py-0.5 text-xs text-yellow-400">
-                          ✓
+                        <span className="flex shrink-0 items-center justify-center rounded-full bg-yellow-500/10 p-1 text-yellow-400">
+                          {/* Replaced ✓ with BadgeCheck SVG */}
+                          <BadgeCheck className="h-4 w-4" />
                         </span>
                       )}
                     </div>
@@ -138,7 +141,13 @@ function SellersList() {
                     {seller.listing_count}{' '}
                     {seller.listing_count === 1 ? 'listing' : 'listings'}
                   </span>
-                  {seller.location && <span>📍 {seller.location}</span>}
+                  {seller.location && (
+                    <span className="flex items-center gap-1.5">
+                      {/* Replaced 📍 with MapPin SVG */}
+                      <MapPin className="h-3.5 w-3.5" /> 
+                      {seller.location}
+                    </span>
+                  )}
                 </div>
               </Link>
             ))}
