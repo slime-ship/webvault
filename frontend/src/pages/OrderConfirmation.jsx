@@ -1,5 +1,21 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams, useNavigate } from 'react-router-dom'
+import { 
+  Store, 
+  ArrowLeft, 
+  ArrowRightLeft, 
+  CreditCard, 
+  Clock, 
+  Lock, 
+  Hourglass, 
+  Gift, 
+  Upload, 
+  CheckCircle2, 
+  AlertTriangle, 
+  Ban, 
+  Package, 
+  ArrowRight 
+} from 'lucide-react' // Added SVG imports
 
 import Navbar from '../components/Navbar'
 import { useAuth } from '../context/AuthContext'
@@ -314,9 +330,11 @@ function OrderConfirmation() {
           </div>
           <Link
             to={isSeller ? '/dashboard' : '/'}
-            className="inline-flex items-center justify-center rounded-lg border border-slate-700 px-5 py-3 text-sm font-semibold text-slate-300 transition hover:border-indigo-500 hover:text-white"
+            className="group inline-flex items-center justify-center gap-2 rounded-lg border border-slate-700 px-5 py-3 text-sm font-semibold text-slate-300 transition hover:border-indigo-500 hover:text-white"
           >
-            ← {isSeller ? 'Back to Dashboard' : 'Back to Marketplace'}
+            {/* Replaced ← with ArrowLeft SVG and added hover animation */}
+            <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
+            {isSeller ? 'Back to Dashboard' : 'Back to Marketplace'}
           </Link>
         </div>
 
@@ -335,12 +353,16 @@ function OrderConfirmation() {
         {/* ─── Seller banner ─── */}
         {isSeller && (
           <div className="mt-6 rounded-xl border border-yellow-500/20 bg-yellow-500/5 px-5 py-4">
-            <p className="text-sm text-yellow-300">
-              👋 You're viewing this order as the <strong>seller</strong>.
-              {order.status === 'pending' && ' The buyer still needs to complete payment.'}
-              {order.status === 'paid' && ' The buyer has paid — prepare the handover.'}
-              {order.status === 'completed' && ' Handover confirmed. Payout available in 7 days.'}
-            </p>
+            <div className="flex items-start gap-2 text-sm text-yellow-300">
+              {/* Replaced 👋 with Store SVG */}
+              <Store className="mt-0.5 h-4 w-4 shrink-0" />
+              <p>
+                You're viewing this order as the <strong>seller</strong>.
+                {order.status === 'pending' && ' The buyer still needs to complete payment.'}
+                {order.status === 'paid' && ' The buyer has paid — prepare the handover.'}
+                {order.status === 'completed' && ' Handover confirmed. Payout available in 7 days.'}
+              </p>
+            </div>
           </div>
         )}
 
@@ -466,15 +488,19 @@ function OrderConfirmation() {
           {/* NGN conversion preview */}
           {isBuyer && order.status === 'pending' && ngnPreview && (
             <div className="mt-4 rounded-lg border border-blue-500/20 bg-blue-500/5 px-4 py-3">
-              <p className="text-sm text-blue-300">
-                💱 You'll be charged approximately{' '}
-                <span className="font-semibold text-white">
-                  ₦{ngnPreview.toLocaleString()}
-                </span>{' '}
-                <span className="text-blue-400">
-                  (live rate: ₦{Number(rate).toLocaleString()}/USD)
-                </span>
-              </p>
+              <div className="flex items-start gap-2 text-sm text-blue-300">
+                {/* Replaced 💱 with ArrowRightLeft SVG */}
+                <ArrowRightLeft className="mt-0.5 h-4 w-4 shrink-0" />
+                <p>
+                  You'll be charged approximately{' '}
+                  <span className="font-semibold text-white">
+                    ₦{ngnPreview.toLocaleString()}
+                  </span>{' '}
+                  <span className="text-blue-400">
+                    (live rate: ₦{Number(rate).toLocaleString()}/USD)
+                  </span>
+                </p>
+              </div>
               <p className="mt-1 text-xs text-blue-400/70">
                 Paystack processes payments in Nigerian Naira. Final amount may
                 vary slightly due to rate changes at checkout.
@@ -490,15 +516,17 @@ function OrderConfirmation() {
                   type="button"
                   onClick={handlePay}
                   disabled={paying || deleting}
-                  className="inline-flex items-center rounded-lg bg-green-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-green-500 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-green-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-green-500 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {paying ? (
                     <>
-                      <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"></span>
+                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"></span>
                       Redirecting to Paystack...
                     </>
                   ) : (
-                    <>Pay Now 💳</>
+                    <>
+                      <CreditCard className="h-4 w-4" /> Pay Now
+                    </>
                   )}
                 </button>
 
@@ -602,8 +630,9 @@ function OrderConfirmation() {
               // Not eligible yet
               <div className="mt-8 rounded-2xl border border-slate-800 bg-slate-900 p-6">
                 <div className="flex items-start gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-500/10 text-xl">
-                    ⏰
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-500/10 text-indigo-400">
+                    {/* Replaced ⏰ with Clock SVG */}
+                    <Clock className="h-5 w-5" />
                   </div>
                   <div>
                     <p className="text-sm font-medium text-white">
@@ -623,8 +652,10 @@ function OrderConfirmation() {
 
         {/* ─── Security note ─── */}
         {isBuyer && order.status === 'pending' && (
-          <p className="mt-4 text-center text-xs text-slate-500">
-            🔒 Payments are securely processed by Paystack. We never store your card details.
+          <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-xs text-slate-500">
+            {/* Replaced 🔒 with Lock SVG */}
+            <Lock className="h-3.5 w-3.5" />
+            Payments are securely processed by Paystack. We never store your card details.
           </p>
         )}
       </main>
@@ -641,10 +672,11 @@ function HandoverCard({ role, handover, orderItemId, navigate }) {
 
   const status = handover.status
 
-  // Status → styles + message
+  // Status → styles + message (Updated to pass SVG components directly)
   const config = {
     pending: {
-      icon: '⏳',
+      icon: Hourglass,
+      iconColor: 'text-yellow-400',
       title: role === 'seller' ? 'Prepare your handover' : 'Awaiting seller',
       body: role === 'seller'
         ? 'Upload files, credentials, and notes so the buyer can receive their purchase.'
@@ -655,7 +687,8 @@ function HandoverCard({ role, handover, orderItemId, navigate }) {
       badge: 'Pending',
     },
     prepared: {
-      icon: role === 'buyer' ? '🎁' : '📤',
+      icon: role === 'buyer' ? Gift : Upload,
+      iconColor: 'text-blue-400',
       title: role === 'buyer' ? 'Your purchase is ready!' : 'Handover submitted',
       body: role === 'buyer'
         ? 'Review the delivery and confirm receipt, or raise a dispute if something is missing.'
@@ -666,7 +699,8 @@ function HandoverCard({ role, handover, orderItemId, navigate }) {
       badge: role === 'buyer' ? 'Ready for you' : 'Awaiting Buyer',
     },
     completed: {
-      icon: '✅',
+      icon: CheckCircle2,
+      iconColor: 'text-green-400',
       title: 'Handover complete',
       body: role === 'buyer'
         ? 'You confirmed receipt. Everything is settled — enjoy your purchase!'
@@ -677,7 +711,8 @@ function HandoverCard({ role, handover, orderItemId, navigate }) {
       badge: 'Completed',
     },
     disputed: {
-      icon: '⚠️',
+      icon: AlertTriangle,
+      iconColor: 'text-red-400',
       title: 'Dispute in progress',
       body: 'The buyer raised a concern. An admin will review and respond shortly.',
       cta: 'View Details',
@@ -686,7 +721,8 @@ function HandoverCard({ role, handover, orderItemId, navigate }) {
       badge: 'Disputed',
     },
     cancelled: {
-      icon: '🚫',
+      icon: Ban,
+      iconColor: 'text-slate-400',
       title: 'Handover cancelled',
       body: 'This handover was cancelled.',
       cta: null,
@@ -695,7 +731,8 @@ function HandoverCard({ role, handover, orderItemId, navigate }) {
       badge: 'Cancelled',
     },
   }[status] || {
-    icon: '📦',
+    icon: Package,
+    iconColor: 'text-slate-400',
     title: 'Handover',
     body: '',
     cta: 'View Handover',
@@ -704,12 +741,15 @@ function HandoverCard({ role, handover, orderItemId, navigate }) {
     badge: status,
   }
 
+  const Icon = config.icon
+
   return (
     <div className={`mt-6 rounded-2xl border p-6 ${config.color}`}>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-4">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-slate-950/50 text-2xl">
-            {config.icon}
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-slate-950/50">
+            {/* Renders the dynamic SVG icon with its specific color */}
+            <Icon className={`h-6 w-6 ${config.iconColor}`} />
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -740,9 +780,11 @@ function HandoverCard({ role, handover, orderItemId, navigate }) {
           <button
             type="button"
             onClick={() => navigate(`/handover/${orderItemId}`)}
-            className="shrink-0 rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-500"
+            className="group flex shrink-0 items-center gap-2 rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-500"
           >
-            {config.cta} →
+            {config.cta}
+            {/* Replaced → with ArrowRight SVG and added hover animation */}
+            <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
           </button>
         )}
       </div>
