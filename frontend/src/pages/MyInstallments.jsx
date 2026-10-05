@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { 
+  CreditCard, 
+  Ban, 
+  AlertOctagon, 
+  AlertTriangle, 
+  Check 
+} from 'lucide-react' // Added SVG imports
 
 import Navbar from '../components/Navbar'
 import api from '../services/api'
@@ -184,8 +191,9 @@ function MyInstallments() {
           {/* Empty state */}
           {!loading && !error && installments.length === 0 && (
             <div className="rounded-2xl border border-dashed border-slate-700 bg-slate-900/50 p-12 text-center">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-indigo-500/10 text-2xl text-indigo-400">
-                💳
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-indigo-500/10 text-indigo-400">
+                {/* Replaced 💳 with CreditCard SVG */}
+                <CreditCard className="h-6 w-6" />
               </div>
               <h2 className="mt-5 text-xl font-semibold">
                 No installment plans
@@ -260,7 +268,8 @@ function PlanCard({
       {isSuspended && (
         <div className="border-b border-red-500/30 bg-red-500/10 px-5 py-4">
           <div className="flex items-start gap-3">
-            <span className="text-2xl">🚫</span>
+            {/* Replaced 🚫 with Ban SVG */}
+            <Ban className="h-6 w-6 shrink-0 text-red-400" />
             <div className="min-w-0 flex-1">
               <p className="font-semibold text-red-400">Access Suspended</p>
               <p className="mt-1 text-sm text-slate-300">
@@ -277,9 +286,10 @@ function PlanCard({
               )}
               <Link
                 to={`/orders/${plan.order_id}`}
-                className="mt-3 inline-flex rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-green-500"
+                className="mt-3 inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-green-500"
               >
-                💳 Resume Payments Now
+                {/* Replaced 💳 with CreditCard SVG */}
+                <CreditCard className="h-4 w-4" /> Resume Payments Now
               </Link>
             </div>
           </div>
@@ -290,7 +300,8 @@ function PlanCard({
       {!isSuspended && isGraceExpired && (
         <div className="border-b border-red-500/30 bg-red-500/5 px-5 py-4">
           <div className="flex items-start gap-3">
-            <span className="text-2xl">🚨</span>
+            {/* Replaced 🚨 with AlertOctagon SVG */}
+            <AlertOctagon className="h-6 w-6 shrink-0 text-red-400" />
             <div className="min-w-0 flex-1">
               <p className="font-semibold text-red-400">
                 Grace Period Expired
@@ -302,9 +313,10 @@ function PlanCard({
               </p>
               <Link
                 to={`/orders/${plan.order_id}`}
-                className="mt-3 inline-flex rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-green-500"
+                className="mt-3 inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-green-500"
               >
-                💳 Pay Now
+                {/* Replaced 💳 with CreditCard SVG */}
+                <CreditCard className="h-4 w-4" /> Pay Now
               </Link>
             </div>
           </div>
@@ -315,7 +327,8 @@ function PlanCard({
       {!isSuspended && !isGraceExpired && isOverdue && (
         <div className="border-b border-yellow-500/30 bg-yellow-500/5 px-5 py-4">
           <div className="flex items-start gap-3">
-            <span className="text-2xl">⚠️</span>
+            {/* Replaced ⚠️ with AlertTriangle SVG */}
+            <AlertTriangle className="h-6 w-6 shrink-0 text-yellow-400" />
             <div className="min-w-0 flex-1">
               <p className="font-semibold text-yellow-400">
                 Payment Overdue
@@ -329,9 +342,10 @@ function PlanCard({
               </p>
               <Link
                 to={`/orders/${plan.order_id}`}
-                className="mt-3 inline-flex rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-green-500"
+                className="mt-3 inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-green-500"
               >
-                💳 Pay Now
+                {/* Replaced 💳 with CreditCard SVG */}
+                <CreditCard className="h-4 w-4" /> Pay Now
               </Link>
             </div>
           </div>
@@ -478,9 +492,10 @@ function PlanCard({
           {!isPending && plan.status === 'active' && !isSuspended && (
             <Link
               to={`/orders/${plan.order_id}`}
-              className="rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-green-500"
+              className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-green-500"
             >
-              💳 Pay Installment
+              {/* Replaced 💳 with CreditCard SVG */}
+              <CreditCard className="h-4 w-4" /> Pay Installment
             </Link>
           )}
 
@@ -540,7 +555,8 @@ function PaymentRow({
               : 'bg-slate-800 text-slate-400'
           }`}
         >
-          {isPaid ? '✓' : index}
+          {/* Replaced ✓ with Check SVG */}
+          {isPaid ? <Check className="h-4 w-4" /> : index}
         </div>
         <div className="min-w-0">
           <p className="text-sm font-medium text-white">
