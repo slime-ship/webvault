@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Calendar, ArrowRight } from 'lucide-react' // Added SVG imports
 
 import Navbar from '../components/Navbar'
 import api from '../services/api'
@@ -88,15 +89,18 @@ function MyRentals() {
 
           {!loading && !error && rentals.length === 0 && (
             <div className="rounded-2xl border border-dashed border-slate-700 bg-slate-900/50 p-12 text-center">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-indigo-500/10 text-2xl text-indigo-400">
-                📅
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-indigo-500/10 text-indigo-400">
+                {/* Replaced 📅 with Calendar SVG */}
+                <Calendar className="h-6 w-6" />
               </div>
               <h2 className="mt-5 text-xl font-semibold">No active rentals</h2>
               <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-400">
                 You haven't rented any websites yet. Browse the marketplace to find available rentals.
               </p>
-              <Link to="/" className="mt-6 inline-flex rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-500">
+              <Link to="/" className="group mt-6 inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-500">
                 Browse Marketplace
+                {/* Added ArrowRight for consistency */}
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
               </Link>
             </div>
           )}
