@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Package, ArrowRight } from 'lucide-react' // Added SVG imports
+
 import { getMediaUrl } from '../utils/media'
 import Navbar from '../components/Navbar'
 import api from '../services/api'
@@ -71,15 +73,18 @@ function MyPurchases() {
 
           {!loading && !error && websites.length === 0 && (
             <div className="rounded-2xl border border-dashed border-slate-700 bg-slate-900/50 p-12 text-center">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-indigo-500/10 text-2xl text-indigo-400">
-                📦
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-indigo-500/10 text-indigo-400">
+                {/* Replaced 📦 with Package SVG */}
+                <Package className="h-6 w-6" />
               </div>
               <h2 className="mt-5 text-xl font-semibold">No purchases yet</h2>
               <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-400">
                 You haven't purchased any websites yet. Browse the marketplace to find your next digital asset.
               </p>
-              <Link to="/" className="mt-6 inline-flex rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-500">
+              <Link to="/" className="group mt-6 inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-500">
                 Browse Marketplace
+                {/* Added ArrowRight for consistency */}
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
               </Link>
             </div>
           )}
@@ -87,7 +92,8 @@ function MyPurchases() {
           {!loading && !error && websites.length > 0 && (
             <div className="mt-6 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
               {websites.map((website) => {
-                const imageUrl = getImageUrl(website.image)
+                // 🐛 BUG FIX: Changed getImageUrl to getMediaUrl to match the import
+                const imageUrl = getMediaUrl(website.image)
                 return (
                   <div key={website.id} className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900">
                     <div className="aspect-video overflow-hidden bg-slate-800">
