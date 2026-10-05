@@ -1,5 +1,17 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { 
+  Hand, 
+  AlertTriangle, 
+  PlusCircle, 
+  Globe, 
+  ShoppingBag, 
+  Search, 
+  Package, 
+  Calendar, 
+  CheckCircle2, 
+  Ban 
+} from 'lucide-react'
 
 import Navbar from '../components/Navbar'
 import { useAuth } from '../context/AuthContext'
@@ -288,8 +300,9 @@ function Dashboard() {
               WebVault Dashboard
             </p>
 
-            <h1 className="mt-2 text-3xl font-bold tracking-tight md:text-4xl">
-              Welcome back, {user?.username || 'User'} 👋
+            <h1 className="mt-2 flex items-center gap-3 text-3xl font-bold tracking-tight md:text-4xl">
+              Welcome back, {user?.username || 'User'} 
+              <Hand className="h-8 w-8 text-yellow-400" />
             </h1>
 
             <p className="mt-2 text-slate-400">
@@ -397,19 +410,19 @@ function Dashboard() {
               <div className="mt-4 grid gap-4 md:grid-cols-3">
                 <QuickAction
                   to="/dashboard/add-website"
-                  icon="+"
+                  icon={PlusCircle}
                   title="List a Website"
                   body="Add a website to the marketplace."
                 />
                 <QuickAction
                   to="/dashboard/websites"
-                  icon="◈"
+                  icon={Globe}
                   title="Manage Websites"
                   body="View and manage your listings."
                 />
                 <QuickAction
                   to="/marketplace"
-                  icon="↗"
+                  icon={ShoppingBag}
                   title="Browse Marketplace"
                   body="Explore websites for sale."
                 />
@@ -424,19 +437,19 @@ function Dashboard() {
               <div className="mt-4 grid gap-4 md:grid-cols-3">
                 <QuickAction
                   to="/marketplace"
-                  icon="🔍"
+                  icon={Search}
                   title="Browse Marketplace"
                   body="Discover websites to buy or rent."
                 />
                 <QuickAction
                   to="/buyer/purchases"
-                  icon="📦"
+                  icon={Package}
                   title="My Purchases"
                   body="View your purchased websites."
                 />
                 <QuickAction
                   to="/buyer/rentals"
-                  icon="📅"
+                  icon={Calendar}
                   title="Active Rentals"
                   body="Manage your rented websites."
                 />
@@ -568,7 +581,7 @@ function PaymentIssuesSection({ defaults, setDefaults }) {
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="flex items-center gap-2 text-xl font-semibold text-red-400">
-            <span>🚨</span> Payment Issues
+            <AlertTriangle className="h-5 w-5" /> Payment Issues
           </h2>
           <p className="mt-1 text-sm text-slate-400">
             Buyers have missed payments. Review and act below.
@@ -682,17 +695,17 @@ function PaymentIssueRow({ data, busy, onSuspend, onRestore }) {
           <button
             onClick={onRestore}
             disabled={busy}
-            className="w-full rounded-lg bg-green-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-green-500 disabled:opacity-50 sm:w-auto"
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-green-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-green-500 disabled:opacity-50 sm:w-auto"
           >
-            {busy ? 'Restoring...' : '✅ Restore Access'}
+            {busy ? 'Restoring...' : <><CheckCircle2 className="h-4 w-4" /> Restore Access</>}
           </button>
         ) : isGraceExpired ? (
           <button
             onClick={onSuspend}
             disabled={busy}
-            className="w-full rounded-lg bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500 disabled:opacity-50 sm:w-auto"
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500 disabled:opacity-50 sm:w-auto"
           >
-            {busy ? 'Suspending...' : '🚫 Suspend Access'}
+            {busy ? 'Suspending...' : <><Ban className="h-4 w-4" /> Suspend Access</>}
           </button>
         ) : (
           <span className="inline-block text-xs text-slate-500">
@@ -717,14 +730,15 @@ function StatCard({ label, value, color = '' }) {
   )
 }
 
-function QuickAction({ to, icon, title, body }) {
+// Updated to accept a React Component as the 'icon' prop
+function QuickAction({ to, icon: Icon, title, body }) {
   return (
     <Link
       to={to}
       className="group rounded-2xl border border-slate-800 bg-slate-900 p-6 transition hover:border-indigo-500/50"
     >
-      <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-500/10 text-xl text-indigo-400">
-        {icon}
+      <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-400">
+        <Icon className="h-5 w-5" />
       </div>
       <h3 className="font-semibold">{title}</h3>
       <p className="mt-2 text-sm text-slate-400">{body}</p>
