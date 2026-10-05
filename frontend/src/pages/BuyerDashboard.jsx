@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { 
+  Hand, 
+  Search, 
+  Package, 
+  Calendar, 
+  ArrowRight 
+} from 'lucide-react'
 
 import Navbar from '../components/Navbar'
 import { useAuth } from '../context/AuthContext'
@@ -26,7 +33,7 @@ function BuyerDashboard() {
     loadStats()
   }, [])
 
-  // ✅ USD as default currency
+  // USD as default currency
   const formatCurrency = (value) => {
     return `$${Number(value || 0).toLocaleString()}`
   }
@@ -91,8 +98,9 @@ function BuyerDashboard() {
         <main className="flex-1 p-6 md:p-10">
           <div className="mb-10">
             <p className="text-sm font-medium text-indigo-400">Buyer Dashboard</p>
-            <h1 className="mt-2 text-3xl font-bold tracking-tight md:text-4xl">
-              Welcome back 👋
+            {/* Replaced 👋 with Hand SVG */}
+            <h1 className="mt-2 flex items-center gap-3 text-3xl font-bold tracking-tight md:text-4xl">
+              Welcome back <Hand className="h-8 w-8 text-yellow-400" />
             </h1>
             <p className="mt-2 text-slate-400">
               Manage your purchases, rentals, and installments.
@@ -147,8 +155,9 @@ function BuyerDashboard() {
                     to="/"
                     className="group rounded-2xl border border-slate-800 bg-slate-900 p-6 transition hover:border-indigo-500/50"
                   >
-                    <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-500/10 text-xl text-indigo-400">
-                      🔍
+                    <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-400">
+                      {/* Replaced 🔍 with Search SVG */}
+                      <Search className="h-5 w-5" />
                     </div>
                     <h3 className="font-semibold">Browse Marketplace</h3>
                     <p className="mt-2 text-sm text-slate-400">
@@ -159,8 +168,9 @@ function BuyerDashboard() {
                     to="/buyer/purchases"
                     className="group rounded-2xl border border-slate-800 bg-slate-900 p-6 transition hover:border-indigo-500/50"
                   >
-                    <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-500/10 text-xl text-indigo-400">
-                      📦
+                    <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-400">
+                      {/* Replaced 📦 with Package SVG */}
+                      <Package className="h-5 w-5" />
                     </div>
                     <h3 className="font-semibold">View Purchases</h3>
                     <p className="mt-2 text-sm text-slate-400">
@@ -171,8 +181,9 @@ function BuyerDashboard() {
                     to="/buyer/rentals"
                     className="group rounded-2xl border border-slate-800 bg-slate-900 p-6 transition hover:border-indigo-500/50"
                   >
-                    <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-500/10 text-xl text-indigo-400">
-                      📅
+                    <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-400">
+                      {/* Replaced 📅 with Calendar SVG */}
+                      <Calendar className="h-5 w-5" />
                     </div>
                     <h3 className="font-semibold">Active Rentals</h3>
                     <p className="mt-2 text-sm text-slate-400">
@@ -188,9 +199,11 @@ function BuyerDashboard() {
                   <h2 className="text-lg font-semibold">Recent Orders</h2>
                   <Link
                     to="/buyer/orders"
-                    className="text-sm font-medium text-indigo-400 transition hover:text-indigo-300"
+                    className="group flex items-center gap-1.5 text-sm font-medium text-indigo-400 transition hover:text-indigo-300"
                   >
                     View all
+                    {/* Added ArrowRight SVG for consistency with Home.jsx */}
+                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                   </Link>
                 </div>
                 <p className="mt-2 text-sm text-slate-400">
