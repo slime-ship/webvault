@@ -1,5 +1,12 @@
 import { useEffect, useState, useCallback } from 'react'
 import { Link } from 'react-router-dom'
+import { 
+  Search, 
+  SlidersHorizontal, 
+  BadgeCheck, 
+  ArrowRight,
+  SearchX 
+} from 'lucide-react' // Importing SVG icons
 
 import Navbar from '../components/Navbar'
 import WebsiteCard from '../components/WebsiteCard'
@@ -127,9 +134,8 @@ function Home() {
         {/* Search + Filters toggle */}
         <div className="mb-6 flex flex-col gap-3 sm:flex-row">
           <div className="relative flex-1">
-            <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-500">
-              🔍
-            </span>
+            {/* Replaced 🔍 with Search SVG */}
+            <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-500" />
             <input
               type="text"
               value={search}
@@ -142,13 +148,18 @@ function Home() {
           <button
             type="button"
             onClick={() => setShowFilters(!showFilters)}
-            className={`rounded-lg border px-5 py-3 text-sm font-medium transition ${
+            className={`flex items-center justify-center gap-2 rounded-lg border px-5 py-3 text-sm font-medium transition ${
               showFilters
                 ? 'border-indigo-500 bg-indigo-600 text-white'
                 : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-indigo-500 hover:text-white'
             }`}
           >
-            ⚙️ Filters {hasActiveFilters && '•'}
+            {/* Replaced ⚙️ with SlidersHorizontal SVG */}
+            <SlidersHorizontal className="h-4 w-4" />
+            Filters
+            {hasActiveFilters && (
+              <span className="ml-1 flex h-2 w-2 rounded-full bg-white"></span>
+            )}
           </button>
         </div>
 
@@ -288,8 +299,9 @@ function Home() {
         {/* Empty state */}
         {!loading && !error && websites.length === 0 && (
           <div className="rounded-2xl border border-dashed border-slate-700 bg-slate-900/50 p-12 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-indigo-500/10 text-2xl text-indigo-400">
-              🔍
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-indigo-500/10 text-indigo-400">
+              {/* Replaced 🔍 with SearchX SVG */}
+              <SearchX className="h-6 w-6" />
             </div>
             <h2 className="mt-5 text-xl font-semibold">No websites found</h2>
             <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-400">
@@ -329,9 +341,11 @@ function Home() {
               </div>
               <Link
                 to="/sellers"
-                className="text-sm font-medium text-indigo-400 hover:text-indigo-300"
+                className="group flex items-center gap-1 text-sm font-medium text-indigo-400 hover:text-indigo-300"
               >
-                View all →
+                View all
+                {/* Replaced → with ArrowRight SVG */}
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
               </Link>
             </div>
 
@@ -349,8 +363,9 @@ function Home() {
                         {seller.username}
                       </p>
                       {seller.is_staff && (
-                        <span className="shrink-0 rounded-full bg-yellow-500/10 px-2 py-0.5 text-xs text-yellow-400">
-                          ✓
+                        <span className="shrink-0 rounded-full bg-yellow-500/10 px-2 py-0.5 text-yellow-400">
+                          {/* Replaced ✓ with BadgeCheck SVG */}
+                          <BadgeCheck className="h-4 w-4" />
                         </span>
                       )}
                     </div>
