@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { ArrowLeft, Lightbulb } from 'lucide-react' // Added SVG imports
 import Navbar from '../../components/Navbar'
 import {
   getBanks,
@@ -118,9 +119,11 @@ function BankAccount() {
         {/* ─── Back link ─── */}
         <Link
           to="/dashboard/earnings"
-          className="inline-flex text-sm text-indigo-400 hover:text-indigo-300"
+          className="group inline-flex items-center gap-1.5 text-sm text-indigo-400 hover:text-indigo-300"
         >
-          ← Back to Earnings
+          {/* Replaced ← with ArrowLeft SVG and added hover animation */}
+          <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
+          Back to Earnings
         </Link>
 
         {/* ─── Header ─── */}
@@ -243,11 +246,15 @@ function BankAccount() {
 
         {/* ─── Info note ─── */}
         <div className="mt-6 rounded-2xl border border-slate-800 bg-slate-900/50 p-4 sm:p-5">
-          <p className="text-xs leading-6 text-slate-500 sm:text-sm">
-            💡 Your account details are verified with Paystack. Payouts are
-            processed to this account within 1–2 business days after admin
-            approval.
-          </p>
+          {/* Replaced 💡 with Lightbulb SVG */}
+          <div className="flex items-start gap-2">
+            <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+            <p className="text-xs leading-6 text-slate-500 sm:text-sm">
+              Your account details are verified with Paystack. Payouts are
+              processed to this account within 1–2 business days after admin
+              approval.
+            </p>
+          </div>
         </div>
       </div>
     </div>
