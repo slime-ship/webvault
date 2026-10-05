@@ -24,8 +24,6 @@ function MyPurchases() {
     loadPurchases()
   }, [])
 
-  const imageUrl = getMediaUrl(website.image)
-
   return (
     <div className="min-h-screen bg-slate-950 text-white">
       <Navbar />
