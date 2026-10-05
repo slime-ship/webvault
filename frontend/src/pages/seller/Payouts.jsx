@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { ArrowLeft, Hourglass, Lock, ArrowRight } from 'lucide-react' // Added SVG imports
 import Navbar from '../../components/Navbar'
 import api from '../../services/api'
 import { getMyPayouts, requestPayout } from '../../services/payoutService'
@@ -90,9 +91,11 @@ function Payouts() {
       <div className="mx-auto max-w-4xl px-6 py-10">
         <Link
           to="/dashboard/earnings"
-          className="text-sm text-indigo-400 hover:text-indigo-300"
+          className="group inline-flex items-center gap-1.5 text-sm text-indigo-400 hover:text-indigo-300"
         >
-          ← Back to Earnings
+          {/* Replaced ← with ArrowLeft SVG and added hover animation */}
+          <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
+          Back to Earnings
         </Link>
 
         <div className="mt-4 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -150,9 +153,13 @@ function Payouts() {
 
           {pendingPayout && (
             <div className="mt-6 rounded-lg border border-yellow-500/20 bg-yellow-500/5 px-4 py-3">
-              <p className="text-sm text-yellow-400">
-                ⏳ You have a {pendingPayout.status} payout of ${pendingPayout.amount}
-              </p>
+              <div className="flex items-center gap-2 text-sm text-yellow-400">
+                {/* Replaced ⏳ with Hourglass SVG */}
+                <Hourglass className="h-4 w-4 shrink-0" />
+                <p>
+                  You have a {pendingPayout.status} payout of ${pendingPayout.amount}
+                </p>
+              </div>
             </div>
           )}
 
@@ -186,18 +193,22 @@ function Payouts() {
               <div className="rounded-2xl border border-slate-700 bg-slate-900/50 p-5">
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <p className="text-sm font-medium text-slate-300">
-                      ⏳ Awaiting Handover — ${awaitingHandover.toFixed(2)}
-                    </p>
+                    <div className="flex items-center gap-2 text-sm font-medium text-slate-300">
+                      {/* Replaced ⏳ with Hourglass SVG */}
+                      <Hourglass className="h-4 w-4 shrink-0 text-slate-400" />
+                      <p>Awaiting Handover — ${awaitingHandover.toFixed(2)}</p>
+                    </div>
                     <p className="mt-1 text-xs text-slate-500">
                       Deliver these purchases to start the escrow timer.
                     </p>
                   </div>
                   <Link
                     to="/dashboard/earnings"
-                    className="shrink-0 text-xs font-medium text-indigo-400 hover:text-indigo-300"
+                    className="group flex shrink-0 items-center gap-1 text-xs font-medium text-indigo-400 hover:text-indigo-300"
                   >
-                    View →
+                    View
+                    {/* Replaced → with ArrowRight SVG and added hover animation */}
+                    <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-1" />
                   </Link>
                 </div>
               </div>
@@ -207,9 +218,11 @@ function Payouts() {
               <div className="rounded-2xl border border-yellow-500/20 bg-yellow-500/5 p-5">
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <p className="text-sm font-medium text-yellow-300">
-                      🔒 In Escrow — ${escrow.toFixed(2)}
-                    </p>
+                    <div className="flex items-center gap-2 text-sm font-medium text-yellow-300">
+                      {/* Replaced 🔒 with Lock SVG */}
+                      <Lock className="h-4 w-4 shrink-0 text-yellow-400" />
+                      <p>In Escrow — ${escrow.toFixed(2)}</p>
+                    </div>
                     <p className="mt-1 text-xs text-yellow-400/70">
                       Protected for {escrowDays} days after buyer confirmation.
                       Releases automatically.
@@ -217,9 +230,11 @@ function Payouts() {
                   </div>
                   <Link
                     to="/dashboard/earnings"
-                    className="shrink-0 text-xs font-medium text-indigo-400 hover:text-indigo-300"
+                    className="group flex shrink-0 items-center gap-1 text-xs font-medium text-indigo-400 hover:text-indigo-300"
                   >
-                    View →
+                    View
+                    {/* Replaced → with ArrowRight SVG and added hover animation */}
+                    <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-1" />
                   </Link>
                 </div>
               </div>
