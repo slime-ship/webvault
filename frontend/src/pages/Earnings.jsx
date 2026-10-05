@@ -1,5 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { 
+  Hourglass, 
+  Lock, 
+  Landmark, 
+  Banknote, 
+  ClipboardList, 
+  AlertTriangle, 
+  Upload, 
+  ArrowRight 
+} from 'lucide-react' // Added SVG imports
 
 import Navbar from '../components/Navbar'
 import api from '../services/api'
@@ -119,8 +129,10 @@ function Earnings() {
             <p className="mt-3 text-3xl font-bold text-green-400">
               {formatMoney(data.available_balance)}
             </p>
-            <p className="mt-2 text-xs text-slate-500 transition group-hover:text-green-400">
-              Ready for payout →
+            <p className="mt-2 flex items-center gap-1 text-xs text-slate-500 transition group-hover:text-green-400">
+              Ready for payout
+              {/* Replaced → with ArrowRight SVG */}
+              <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-1" />
             </p>
           </Link>
         </div>
@@ -131,7 +143,8 @@ function Earnings() {
             {hasAwaiting && (
               <div className="rounded-2xl border border-slate-700 bg-slate-900/50 p-5">
                 <div className="flex items-center gap-2">
-                  <span className="text-lg">⏳</span>
+                  {/* Replaced ⏳ with Hourglass SVG */}
+                  <Hourglass className="h-5 w-5 text-slate-400" />
                   <p className="text-sm font-medium text-slate-300">
                     Awaiting Handover
                   </p>
@@ -148,7 +161,8 @@ function Earnings() {
             {hasEscrow && (
               <div className="rounded-2xl border border-yellow-500/30 bg-yellow-500/5 p-5">
                 <div className="flex items-center gap-2">
-                  <span className="text-lg">🔒</span>
+                  {/* Replaced 🔒 with Lock SVG */}
+                  <Lock className="h-5 w-5 text-yellow-400" />
                   <p className="text-sm font-medium text-yellow-300">
                     In Escrow
                   </p>
@@ -174,7 +188,9 @@ function Earnings() {
                 : 'border-yellow-500/40 bg-yellow-500/5 text-yellow-400 hover:border-yellow-400 hover:bg-yellow-500/10'
             }`}
           >
-            🏦 {bankAccount ? 'Manage Bank Account' : 'Add Bank Account'}
+            {/* Replaced 🏦 with Landmark SVG */}
+            <Landmark className="h-4 w-4" />
+            {bankAccount ? 'Manage Bank Account' : 'Add Bank Account'}
           </Link>
 
           {hasBalance && bankAccount && (
@@ -182,7 +198,8 @@ function Earnings() {
               to="/dashboard/payouts"
               className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-green-500"
             >
-              💸 Request Payout
+              {/* Replaced 💸 with Banknote SVG */}
+              <Banknote className="h-4 w-4" /> Request Payout
             </Link>
           )}
 
@@ -190,7 +207,8 @@ function Earnings() {
             to="/dashboard/payouts"
             className="inline-flex items-center gap-2 rounded-lg border border-slate-700 px-5 py-3 text-sm font-semibold text-slate-300 transition hover:border-indigo-500 hover:text-white"
           >
-            📋 Payout History
+            {/* Replaced 📋 with ClipboardList SVG */}
+            <ClipboardList className="h-4 w-4" /> Payout History
           </Link>
         </div>
 
@@ -199,8 +217,10 @@ function Earnings() {
           <div className="mt-4 rounded-xl border border-yellow-500/20 bg-yellow-500/5 px-5 py-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-sm font-medium text-yellow-400">
-                  ⚠️ You haven't added a bank account yet
+                <p className="flex items-center gap-2 text-sm font-medium text-yellow-400">
+                  {/* Replaced ⚠️ with AlertTriangle SVG */}
+                  <AlertTriangle className="h-4 w-4 shrink-0" /> 
+                  You haven't added a bank account yet
                 </p>
                 <p className="mt-1 text-xs text-yellow-400/70">
                   Add one to receive payouts from WebVault.
@@ -220,7 +240,8 @@ function Earnings() {
         {data.escrow_items?.length > 0 && (
           <div className="mt-10">
             <h2 className="flex items-center gap-2 text-xl font-semibold">
-              <span>🔒</span>
+              {/* Replaced 🔒 with Lock SVG */}
+              <Lock className="h-5 w-5 text-yellow-400" />
               Escrow
               <span className="rounded-full bg-yellow-500/10 px-3 py-1 text-xs font-medium text-yellow-400">
                 Unlocks in 7 days
@@ -277,7 +298,8 @@ function Earnings() {
         {data.awaiting_handover_items?.length > 0 && (
           <div className="mt-10">
             <h2 className="flex items-center gap-2 text-xl font-semibold">
-              <span>📤</span>
+              {/* Replaced 📤 with Upload SVG */}
+              <Upload className="h-5 w-5 text-indigo-400" />
               Awaiting Your Handover
             </h2>
             <p className="mt-2 text-sm text-slate-400">
@@ -318,9 +340,11 @@ function Earnings() {
                     </div>
                     <Link
                       to={`/handover/${item.order_item_id}`}
-                      className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-500"
+                      className="group inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-500"
                     >
-                      Prepare →
+                      Prepare
+                      {/* Replaced → with ArrowRight SVG */}
+                      <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                     </Link>
                   </div>
                 </div>
