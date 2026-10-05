@@ -1,4 +1,15 @@
 import { Link } from 'react-router-dom'
+import { 
+  ShoppingCart, 
+  Briefcase, 
+  ArrowRight, 
+  Lightbulb, 
+  Lock, 
+  ArrowRightLeft, 
+  ClipboardList, 
+  Star,
+  Plus
+} from 'lucide-react'
 import Navbar from '../components/Navbar'
 
 function HowItWorks() {
@@ -29,15 +40,15 @@ function HowItWorks() {
             to="/register"
             className="rounded-2xl border border-indigo-500/30 bg-indigo-500/5 p-6 transition hover:border-indigo-500/60"
           >
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-500/10 text-2xl">
-              🛒
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-400">
+              <ShoppingCart className="h-6 w-6" />
             </div>
             <h2 className="mt-4 text-xl font-bold">I want to buy</h2>
             <p className="mt-2 text-sm text-slate-400">
               Browse listings, choose your payment method, and get instant access.
             </p>
-            <p className="mt-3 text-sm font-medium text-indigo-400">
-              Create a buyer account →
+            <p className="mt-3 flex items-center gap-1.5 text-sm font-medium text-indigo-400">
+              Create a buyer account <ArrowRight className="h-4 w-4" />
             </p>
           </Link>
 
@@ -45,15 +56,15 @@ function HowItWorks() {
             to="/register"
             className="rounded-2xl border border-green-500/30 bg-green-500/5 p-6 transition hover:border-green-500/60"
           >
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-green-500/10 text-2xl">
-              💼
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-green-500/10 text-green-400">
+              <Briefcase className="h-6 w-6" />
             </div>
             <h2 className="mt-4 text-xl font-bold">I want to sell</h2>
             <p className="mt-2 text-sm text-slate-400">
               List your website, set your price, and get paid directly to your bank.
             </p>
-            <p className="mt-3 text-sm font-medium text-green-400">
-              Create a seller account →
+            <p className="mt-3 flex items-center gap-1.5 text-sm font-medium text-green-400">
+              Create a seller account <ArrowRight className="h-4 w-4" />
             </p>
           </Link>
         </div>
@@ -106,8 +117,8 @@ function HowItWorks() {
           </div>
 
           <div className="mt-6 rounded-2xl border border-blue-500/20 bg-blue-500/5 p-6">
-            <p className="text-sm font-semibold text-blue-400">
-              💡 Pro tip
+            <p className="flex items-center gap-2 text-sm font-semibold text-blue-400">
+              <Lightbulb className="h-4 w-4" /> Pro tip
             </p>
             <p className="mt-2 text-sm text-slate-300">
               Check the seller's public profile and reviews before buying.
@@ -216,8 +227,8 @@ function HowItWorks() {
           </div>
 
           <div className="mt-6 rounded-2xl border border-green-500/20 bg-green-500/5 p-6">
-            <p className="text-sm font-semibold text-green-400">
-              💡 Pro tip
+            <p className="flex items-center gap-2 text-sm font-semibold text-green-400">
+              <Lightbulb className="h-4 w-4" /> Pro tip
             </p>
             <p className="mt-2 text-sm text-slate-300">
               The more sales you complete and the more 5-star reviews you
@@ -253,22 +264,22 @@ function HowItWorks() {
 
           <div className="mt-8 grid gap-4 sm:grid-cols-2">
             <FeatureCard
-              icon="🔒"
+              icon={Lock}
               title="Paystack-secured payments"
               body="Every transaction is processed through Paystack — Nigeria's most trusted payment gateway. We never see or store your card details."
             />
             <FeatureCard
-              icon="💱"
+              icon={ArrowRightLeft}
               title="Live currency conversion"
               body="USD prices are converted to NGN at live rates. You always see the exact amount you'll pay before completing checkout."
             />
             <FeatureCard
-              icon="📋"
+              icon={ClipboardList}
               title="Full audit trail"
               body="Every important action — from listings to payments to payouts — is logged and traceable. Disputes are resolved fast."
             />
             <FeatureCard
-              icon="⭐"
+              icon={Star}
               title="Verified reviews"
               body="Only buyers who complete a real transaction can leave a review. No fake ratings, no anonymous feedback."
             />
@@ -372,11 +383,12 @@ function StepCard({ number, title, body, color = 'blue' }) {
   )
 }
 
-function FeatureCard({ icon, title, body }) {
+// Updated to accept an SVG React component as the 'icon' prop
+function FeatureCard({ icon: Icon, title, body }) {
   return (
     <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
-      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-950 text-xl">
-        {icon}
+      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-950 text-indigo-400">
+        <Icon className="h-5 w-5" />
       </div>
       <h3 className="mt-3 font-semibold text-white">{title}</h3>
       <p className="mt-1.5 text-sm leading-6 text-slate-400">{body}</p>
@@ -389,9 +401,7 @@ function FaqItem({ q, a }) {
     <details className="group rounded-2xl border border-slate-800 bg-slate-900 p-5 open:border-indigo-500/30">
       <summary className="flex cursor-pointer items-center justify-between font-semibold text-white">
         {q}
-        <span className="text-slate-500 transition group-open:rotate-45">
-          +
-        </span>
+        <Plus className="h-5 w-5 text-slate-500 transition-transform duration-300 group-open:rotate-45" />
       </summary>
       <p className="mt-3 text-sm leading-6 text-slate-400">{a}</p>
     </details>
