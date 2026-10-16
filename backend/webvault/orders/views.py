@@ -1071,7 +1071,6 @@ def list_banks(request):
     banks = fetch_nigerian_banks()
     return Response(banks) 
 
-
 @api_view(['GET'])
 @permission_classes([IsAdminUser])
 def paystack_balance_view(request):
@@ -1080,10 +1079,22 @@ def paystack_balance_view(request):
         headers={'Authorization': f'Bearer {settings.PAYSTACK_PRIVATE_KEY}'},
     )
     data = response.json()
-    if data.get('status'):
-        return Response({'balance': data['data'][0]['balance'] / 100})
-    return Response({'error': 'Could not fetch balance'}, status=502)
 
+    if not data.get('status'):
+        return Response({'error': 'Could not fetch balance'}, status=502)
+
+    # Prefer NGN, fall back to first
+    ngn_balance = next(
+        (b for b in data['data'] if b['currency'] == 'NGN'),
+        data['data'][0] if data['data'] else None,
+    )
+    if not ngn_balance:
+        return Response({'error': 'No balance available'}, status=502)
+
+    return Response({
+        'balance': ngn_balance['balance'] / 100,
+        'currency': ngn_balance['currency'],
+    })
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
