@@ -205,14 +205,6 @@ const SparkleIcon = (p) => (
   </Icon>
 )
 
-const DownloadIcon = (p) => (
-  <Icon {...p}>
-    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-    <polyline points="7 10 12 15 17 10" />
-    <line x1="12" x2="12" y1="15" y2="3" />
-  </Icon>
-)
-
 const UploadIcon = (p) => (
   <Icon {...p}>
     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -225,6 +217,15 @@ const ClockIcon = (p) => (
   <Icon {...p}>
     <circle cx="12" cy="12" r="10" />
     <polyline points="12 6 12 12 16 14" />
+  </Icon>
+)
+
+const FileTextIcon = (p) => (
+  <Icon {...p}>
+    <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z" />
+    <polyline points="14 2 14 8 20 8" />
+    <line x1="9" x2="15" y1="13" y2="13" />
+    <line x1="9" x2="15" y1="17" y2="17" />
   </Icon>
 )
 
@@ -316,7 +317,6 @@ function Hero({ featured }) {
 
       <div className="relative mx-auto max-w-7xl px-6 pb-20 pt-16 sm:pt-24 lg:pb-32">
         <div className="grid gap-12 lg:grid-cols-2 lg:items-center">
-          {/* Left */}
           <div className="text-center lg:text-left">
             <div className="inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-4 py-1.5 text-xs font-medium text-indigo-300">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-indigo-400" />
@@ -379,7 +379,6 @@ function Hero({ featured }) {
             </div>
           </div>
 
-          {/* Right */}
           <div className="relative mx-auto w-full max-w-md lg:max-w-none">
             <FloatingPreviews websites={previews} />
           </div>
@@ -389,16 +388,7 @@ function Hero({ featured }) {
   )
 }
 
-/* ═══════════════════════════════════════════════════════════════ */
-/* FLOATING PREVIEWS — FIXED                                       */
-/* ═══════════════════════════════════════════════════════════════ */
-
 function FloatingPreviews({ websites }) {
-  // Always show 3 cards, regardless of how many real listings exist.
-  // Strategy: real websites first, pad with fallback placeholders,
-  // then slice to exactly 3. This prevents `cards[1]` / `cards[2]`
-  // from being `undefined` when the marketplace has fewer than 3
-  // featured listings.
   const FALLBACKS = [
     { id: 'fallback-1', name: 'SaaS Dashboard', category: 'Finance', buy_price: 2500 },
     { id: 'fallback-2', name: 'Crypto Wallet UI', category: 'Crypto', buy_price: 1800 },
@@ -433,7 +423,6 @@ function FloatingPreviews({ websites }) {
 }
 
 function FloatCard({ website, className = '', style = {} }) {
-  // Defense in depth: never crash if we somehow get undefined
   if (!website) return null
 
   const imageUrl = website.image ? getMediaUrl(website.image) : null
@@ -1392,56 +1381,99 @@ function ProtectionLayer({ n, title, body, highlight = false }) {
 /* ═══════════════════════════════════════════════════════════════ */
 
 function Testimonials() {
-  const quotes = [
-    {
-      body: "I had three websites sitting on my hard drive doing nothing. Listed them on WebVault — sold two in the first month. Now I'm building more intentionally.",
-      author: 'Rory I.',
-      role: 'Full-stack developer',
-      rating: 5,
-    },
-    {
-      body: "The installment option was a game changer. I finally bought the SaaS product I'd been eyeing without the full upfront cost. Paid it off in three months.",
-      author: 'Chioma A.',
-      role: 'Product manager',
-      rating: 5,
-    },
-    {
-      body: "Payouts land in my bank the same week. No chasing, no delays. This is how a marketplace should work — clean, fast, trustworthy.",
-      author: 'Emeka O.',
-      role: 'Indie hacker',
-      rating: 5,
-    },
-  ]
+  const [reviews, setReviews] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    const loadReviews = async () => {
+      try {
+        const res = await api.get('/reviews/recent/')
+        setReviews(Array.isArray(res.data) ? res.data : [])
+      } catch (err) {
+        // Silent fail — testimonial section just hides
+        console.error('Failed to load reviews:', err)
+        setReviews([])
+      } finally {
+        setLoading(false)
+      }
+    }
+    loadReviews()
+  }, [])
+
+  // Hide the section entirely while loading or when there are no reviews.
+  // We never want to show dummy content on a real marketplace.
+  if (loading || reviews.length === 0) return null
 
   return (
     <section className="border-t border-slate-800 py-20 sm:py-28">
       <div className="mx-auto max-w-7xl px-6">
         <div className="mx-auto max-w-2xl text-center">
-          <p className="text-sm font-medium text-indigo-400">What people say</p>
+          <p className="text-sm font-medium text-indigo-400">
+            What people say
+          </p>
           <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
-            Trusted by builders and buyers
+            Trusted by real buyers
           </h2>
           <p className="mt-4 text-slate-400">
-            Real stories from developers and businesses using WebVault.
+            Every review below was left by a verified buyer after a
+            completed purchase on WebVault.
           </p>
         </div>
 
         <div className="mt-14 grid gap-6 lg:grid-cols-3">
-          {quotes.map((q, i) => (
+          {reviews.slice(0, 3).map((review) => (
             <div
-              key={i}
-              className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6"
+              key={review.id}
+              className="flex flex-col rounded-2xl border border-slate-800 bg-slate-900/50 p-6"
             >
-              <StarRating rating={q.rating} size="md" />
-              <p className="mt-4 text-base leading-7 text-slate-300">
-                "{q.body}"
-              </p>
+              <StarRating rating={review.rating} size="md" />
+
+              {review.comment ? (
+                <p className="mt-4 flex-1 text-base leading-7 text-slate-300">
+                  "{review.comment}"
+                </p>
+              ) : (
+                <p className="mt-4 flex-1 text-sm italic text-slate-500">
+                  (No written review provided)
+                </p>
+              )}
+
+              {/* Context line — what they bought */}
+              {review.website_name && (
+                <p className="mt-4 text-xs text-slate-500">
+                  Purchased{' '}
+                  <span className="font-medium text-slate-400">
+                    {review.website_name}
+                  </span>{' '}
+                  from{' '}
+                  <Link
+                    to={`/seller/${review.seller_username}`}
+                    className="font-medium text-indigo-400 hover:text-indigo-300"
+                  >
+                    {review.seller_username}
+                  </Link>
+                </p>
+              )}
+
               <div className="mt-5 flex items-center gap-3 border-t border-slate-800 pt-5">
-                <Avatar username={q.author} size="md" />
-                <div>
-                  <p className="text-sm font-semibold text-white">{q.author}</p>
-                  <p className="text-xs text-slate-500">{q.role}</p>
+                <Avatar username={review.buyer_username} size="md" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-white">
+                    {review.buyer_username}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {new Date(review.created_at).toLocaleDateString('en-US', {
+                      month: 'short',
+                      year: 'numeric',
+                    })}
+                  </p>
                 </div>
+                <span
+                  className="shrink-0 rounded-full bg-green-500/10 px-2.5 py-0.5 text-[10px] font-medium text-green-400"
+                  title="Verified purchase"
+                >
+                  ✓ Verified
+                </span>
               </div>
             </div>
           ))}
@@ -1449,7 +1481,7 @@ function Testimonials() {
       </div>
     </section>
   )
-}
+              }
 
 
 /* ═══════════════════════════════════════════════════════════════ */
@@ -1622,54 +1654,140 @@ function FinalCTA() {
 /* ═══════════════════════════════════════════════════════════════ */
 
 function Footer() {
+  const currentYear = new Date().getFullYear()
+
   return (
     <footer className="border-t border-slate-800 bg-slate-950">
       <div className="mx-auto max-w-7xl px-6 py-12">
-        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
-          <div>
+        {/* Main footer grid */}
+        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-5">
+          {/* Brand */}
+          <div className="lg:col-span-2">
             <Link to="/" className="text-xl font-bold text-white">
               Web<span className="text-indigo-500">Vault</span>
             </Link>
-            <p className="mt-3 text-sm leading-6 text-slate-400">
+            <p className="mt-3 max-w-xs text-sm leading-6 text-slate-400">
               The marketplace where developers turn their work into products.
+              Buy, rent, or pay in installments for websites, templates, UI
+              kits, and tutorials.
+            </p>
+            <p className="mt-4 text-xs text-slate-500">
+              Built with care for African developers.
             </p>
           </div>
 
+          {/* Marketplace */}
           <div>
             <h4 className="text-sm font-semibold text-white">Marketplace</h4>
             <ul className="mt-3 space-y-2 text-sm text-slate-400">
-              <li><Link to="/marketplace" className="hover:text-white">Browse</Link></li>
-              <li><Link to="/sellers" className="hover:text-white">Sellers</Link></li>
-              <li><Link to="/how-it-works" className="hover:text-white">How It Works</Link></li>
+              <li>
+                <Link to="/marketplace" className="transition hover:text-white">
+                  Browse
+                </Link>
+              </li>
+              <li>
+                <Link to="/sellers" className="transition hover:text-white">
+                  Sellers
+                </Link>
+              </li>
+              <li>
+                <Link to="/how-it-works" className="transition hover:text-white">
+                  How It Works
+                </Link>
+              </li>
             </ul>
           </div>
 
+          {/* Sellers */}
           <div>
             <h4 className="text-sm font-semibold text-white">Sellers</h4>
             <ul className="mt-3 space-y-2 text-sm text-slate-400">
-              <li><Link to="/register" className="hover:text-white">Start Selling</Link></li>
-              <li><Link to="/dashboard/earnings" className="hover:text-white">Earnings</Link></li>
-              <li><Link to="/dashboard/payouts" className="hover:text-white">Payouts</Link></li>
+              <li>
+                <Link to="/register" className="transition hover:text-white">
+                  Start Selling
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/dashboard/earnings"
+                  className="transition hover:text-white"
+                >
+                  Earnings
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/dashboard/payouts"
+                  className="transition hover:text-white"
+                >
+                  Payouts
+                </Link>
+              </li>
             </ul>
           </div>
 
+          {/* Legal */}
           <div>
-            <h4 className="text-sm font-semibold text-white">Account</h4>
+            <h4 className="text-sm font-semibold text-white">Legal</h4>
             <ul className="mt-3 space-y-2 text-sm text-slate-400">
-              <li><Link to="/login" className="hover:text-white">Login</Link></li>
-              <li><Link to="/register" className="hover:text-white">Sign Up</Link></li>
-              <li><Link to="/dashboard/profile" className="hover:text-white">Profile</Link></li>
+              <li>
+                <Link
+                  to="/terms"
+                  className="group inline-flex items-center gap-1.5 transition hover:text-white"
+                >
+                  <FileTextIcon size={14} className="text-slate-500 transition group-hover:text-indigo-400" />
+                  Terms of Service
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/privacy"
+                  className="group inline-flex items-center gap-1.5 transition hover:text-white"
+                >
+                  <LockIcon size={14} className="text-slate-500 transition group-hover:text-indigo-400" />
+                  Privacy Policy
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/dashboard/profile"
+                  className="transition hover:text-white"
+                >
+                  Your Account
+                </Link>
+              </li>
             </ul>
           </div>
         </div>
 
+        {/* Bottom bar */}
         <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-slate-800 pt-6 sm:flex-row">
           <p className="text-xs text-slate-500">
-            © {new Date().getFullYear()} WebVault. All rights reserved.
+            © {currentYear} WebVault. All rights reserved.
           </p>
-          <p className="text-xs text-slate-500">
-            Built with care for African developers.
-          </p>
+
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs">
+            <Link
+              to="/terms"
+              className="text-slate-400 transition hover:text-white"
+            >
+              Terms
+            </Link>
+            <span className="text-slate-700">·</span>
+            <Link
+              to="/privacy"
+              className="text-slate-400 transition hover:text-white"
+            >
+              Privacy
+            </Link>
+            <span className="text-slate-700">·</span>
+            <a
+              href="mailto:legal@webvault.online"
+              className="text-slate-400 transition hover:text-white"
+            >
+              Contact
+            </a>
+          </div>
         </div>
       </div>
     </footer>
