@@ -1071,7 +1071,7 @@ def list_banks(request):
     banks = fetch_nigerian_banks()
     return Response(banks) 
 
-// Backend: add a view to fetch balance
+
 @api_view(['GET'])
 @permission_classes([IsAdminUser])
 def paystack_balance_view(request):
