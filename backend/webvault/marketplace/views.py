@@ -93,6 +93,27 @@ class SellerListView(APIView):
 
         return Response(data)
 
+# --------------------------------------------------------------------------
+# PUBLIC — RECENT REVIEWS (for landing page testimonials)
+# --------------------------------------------------------------------------
+
+class RecentReviewsView(generics.ListAPIView):
+    """
+    Returns the most recent reviews left by real buyers.
+    Only includes reviews with actual text (no empty star-only reviews).
+    Public endpoint — no auth required.
+    """
+    permission_classes = [AllowAny]
+    serializer_class = ReviewSerializer
+
+    def get_queryset(self):
+        return (
+            Review.objects
+            .select_related('buyer', 'seller', 'order_item__website')
+            .exclude(comment='')
+            .order_by('-created_at')[:6]
+        )
+
 class WebsiteListView(generics.ListCreateAPIView):
     serializer_class = WebsiteSerializer
     parser_classes = [MultiPartParser, FormParser, JSONParser]
