@@ -14,6 +14,11 @@ urlpatterns = [
         'websites/',
         WebsiteListView.as_view(),
         name='website-list'
+    ), 
+    path(
+        'reviews/recent/',
+        RecentReviewsView.as_view(),
+        name='recent-reviews'
     ),
 
     path(
