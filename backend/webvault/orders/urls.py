@@ -23,6 +23,11 @@ urlpatterns = [
         'order-items/<int:order_item_id>/handover/reveal/',
         HandoverRevealView.as_view(),
         name='handover-reveal',
+    ), 
+    path(
+        'admin/paystack-balance/',
+        paystack_balance_view,
+        name='admin-paystack-balance',
     ),
     path(
         'order-items/<int:order_item_id>/handover/confirm/',
