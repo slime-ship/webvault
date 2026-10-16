@@ -1069,7 +1069,20 @@ def _handle_transfer_event(event, data):
 def list_banks(request):
     """Return list of Nigerian banks from Paystack."""
     banks = fetch_nigerian_banks()
-    return Response(banks)
+    return Response(banks) 
+
+// Backend: add a view to fetch balance
+@api_view(['GET'])
+@permission_classes([IsAdminUser])
+def paystack_balance_view(request):
+    response = requests.get(
+        'https://api.paystack.co/balance',
+        headers={'Authorization': f'Bearer {settings.PAYSTACK_PRIVATE_KEY}'},
+    )
+    data = response.json()
+    if data.get('status'):
+        return Response({'balance': data['data'][0]['balance'] / 100})
+    return Response({'error': 'Could not fetch balance'}, status=502)
 
 
 @api_view(['POST'])
