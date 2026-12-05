@@ -135,6 +135,13 @@ WSGI_APPLICATION = 'webvault.wsgi.application'
 # DATABASE — Supabase Postgres
 # ─────────────────────────────────────────────
 DATABASE_URL = os.environ.get('DATABASE_URL')
+# Add this to your imports at the top of settings.py
+import socket 
+
+# ─────────────────────────────────────────────
+# DATABASE — Supabase Postgres
+# ─────────────────────────────────────────────
+DATABASE_URL = os.environ.get('DATABASE_URL')
 
 if not DATABASE_URL:
     raise ValueError(
@@ -150,6 +157,19 @@ DATABASES = {
         ssl_require=True,
     )
 }
+
+# ─────────────────────────────────────────────
+# FIX: Force IPv4 to prevent Railway network issues
+# ─────────────────────────────────────────────
+db_host = DATABASES['default'].get('HOST')
+if db_host and not db_host.replace('.', '').isdigit():
+    try:
+        # Resolve the hostname to an IPv4 address
+        ipv4_address = socket.getaddrinfo(db_host, None, socket.AF_INET)[0][4][0]
+        DATABASES['default']['HOST'] = ipv4_address
+    except socket.gaierror:
+        # Fallback to original host if IPv4 resolution fails
+        pass
 
 
 # ─────────────────────────────────────────────
