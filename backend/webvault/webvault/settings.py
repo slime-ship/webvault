@@ -64,6 +64,8 @@ ALLOWED_HOSTS = [
 if DEBUG:
     ALLOWED_HOSTS.append('*')
 
+# TEMPORARY: Allow all origins to test if CORS is the issue
+CORS_ALLOW_ALL_ORIGINS = True
 
 # ─────────────────────────────────────────────
 # APPLICATIONS
